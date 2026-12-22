@@ -394,22 +394,23 @@ def main() -> int:
     check("quick filter counts",
           (qcount("bfu"), qcount("nx"), qcount("lv775"), qcount("lv800"), qcount("lv900"), qcount("lv1000"),
            qcount("lv1100"), qcount("lv1250"), qcount("lv1500"), qcount("hikikaku"))
-          == (51, 1545, 194, 170, 125, 223, 144, 122, 23, 204),
+          == (34, 1545, 103, 87, 76, 118, 72, 62, 13, 204),
           (qcount("bfu"), qcount("nx"), qcount("lv775"), qcount("lv800"), qcount("lv900"), qcount("lv1000"),
            qcount("lv1100"), qcount("lv1250"), qcount("lv1500"), qcount("hikikaku")))
-    check("BFU excluded from lv775 (no item is both bfu and lv775)",
-          all(not ({"bfu", "lv775"} <= set(it.get("q") or [])) for it in res.items)
-          and "lv775" not in items[8285].get("q", []) and "bfu" in items[8285].get("q", []),
-          items[8285].get("q"))
+    check("quick filters are mutually exclusive (no item in two buttons)",
+          all(len(it.get("q") or []) <= 1 for it in res.items)
+          and "lv775" not in items[8285].get("q", []) and items[8285].get("q") == ["bfu"],
+          [(it["id"], it.get("q")) for it in res.items if len(it.get("q") or []) > 1][:5])
     bfu_ids = sorted(it["id"] for it in res.items if "bfu" in (it.get("q") or []))
-    check("BFU quick filter = BFU base 17 (8285..8301) + relics 34 (8775..8808)",
-          bfu_ids == list(range(8285, 8302)) + list(range(8775, 8809)), bfu_ids)
+    check("BFU quick filter = BFU base 17 (8285..8301) + relic base 17 (8775..8807 odd)",
+          bfu_ids == list(range(8285, 8302)) + list(range(8775, 8809, 2)), bfu_ids)
     check("775UMU is not BFU",
           "lv775" in items[9122].get("q", []) and "bfu" not in items[9122].get("q", []) and items[9122]["name"] == "巨神の甲冑",
           items[9122].get("q"))
-    check("relics moved from lv800 to BFU; relic Nx also stays in nx",
-          "bfu" in items[8775].get("q", []) and "lv800" not in items[8775].get("q", [])
-          and items[8776].get("q") == ["nx", "bfu"]
+    check("relics moved from lv800 to BFU; relic Nx only in nx",
+          items[8775].get("q") == ["bfu"]
+          and items[8776].get("q") == ["nx"]
+          and items[8776].get("bfuVariants") == [8285, 8775, 8776]
           and all("遺物" not in it["name"] or "lv800" not in (it.get("q") or []) for it in res.items),
           (items[8775].get("q"), items[8776].get("q")))
     check("BFU [E] excluded entirely",
@@ -427,9 +428,10 @@ def main() -> int:
           and items[8776].get("nxBase") == 8775 and items[8285]["req"] == 775 and items[8775]["req"] == 800
           and all("遺物" in items[g[1]]["name"] and items[g[2]]["name"].endswith("[Nx]") for g in bfu_groups),
           (len(bfu_groups), items[8285].get("bfuVariants"), items[8776].get("bfuVariants")))
-    check("non-BFU items have no bfuVariants",
+    check("BFU family links cover all 51 (17 normal/relic are in bfu, 17 relic Nx in nx)",
           sum(1 for it in res.items if it.get("bfuVariants")) == 51
-          and all("bfu" in (it.get("q") or []) for it in res.items if it.get("bfuVariants")))
+          and sum(1 for it in res.items if it.get("bfuVariants") and it.get("q") == ["bfu"]) == 34
+          and sum(1 for it in res.items if it.get("bfuVariants") and it.get("q") == ["nx"]) == 17)
 
     # 非規格装備: raw +0x210 == 0x000B, IDs 14200..14403 (68 x req 1250/1500/1750)
     hk_ids = sorted(it["id"] for it in res.items if "hikikaku" in (it.get("q") or []))

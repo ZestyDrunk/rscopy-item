@@ -58,7 +58,7 @@ EXCLUDED_ITEM_TAGS = frozenset((
 _ITEM_TAG_RE = re.compile(r"\[([^\]]+)\]")
 QUICK_FILTERS = [
     {"id": "lv775", "label": "775", "title": "要求Lv 775"},
-    {"id": "bfu", "label": "BFU", "title": "ブラックファイヤーユニーク＋[遺物]（BFU 本体17・遺物34・計51）"},
+    {"id": "bfu", "label": "BFU", "title": "ブラックファイヤーユニーク＋[遺物]（ノーマル17・遺物17）※3種比較は遺物Nxも含む"},
     {"id": "lv800", "label": "800", "title": "要求Lv 800"},
     {"id": "lv900", "label": "900", "title": "要求Lv 900"},
     {"id": "lv1000", "label": "1000", "title": "要求Lv 1000"},
@@ -658,16 +658,20 @@ def extract(
         q: List[str] = []
         hikikaku = _u16(rec.raw, HIKIKAKU_FLAG_OFF) == HIKIKAKU_FLAG_VALUE
         relic = "遺物" in tags
-        # BFU quick filter: BFU base items (req 775) + BFU relics ([遺物], req 800 / Nx)
+        is_nx = "[Nx]" in name
+        # BFU quick filter: BFU base items (req 775) + BFU relics ([遺物], req 800)
         is_bfu = bool(_u16(rec.raw, BFU_FLAG_OFF) & BFU_FLAG_BIT) and (req == 775 or relic)
-        if req in QUICK_LEVEL_BANDS and not hikikaku and not relic and not is_bfu:
-            q.append("lv%d" % req)
-        if hikikaku:
-            q.append("hikikaku")
-        if "[Nx]" in name:
+        # Quick filters are mutually exclusive (filter buckets): an item belongs to at most
+        # one button.  Nx wins over its family (BFU relic Nx is only in Nx; 3-way compare
+        # still links all 3 BFU variants via bfuVariants).
+        if is_nx:
             q.append("nx")
-        if is_bfu:
+        elif is_bfu:
             q.append("bfu")
+        elif hikikaku:
+            q.append("hikikaku")
+        elif req in QUICK_LEVEL_BANDS and not relic:
+            q.append("lv%d" % req)
         item: Dict[str, object] = {
             "id": serial,
             "name": name,
