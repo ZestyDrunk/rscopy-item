@@ -379,6 +379,16 @@ def main() -> int:
           and "lv800" in items[8342].get("q", []),
           (items[8342].get("q"), items[8775].get("q")))
 
+    # shareable URL state (web assets)
+    with open(os.path.join(TOOL_DIR, "web", "index.html"), encoding="utf-8") as f:
+        web_index = f.read()
+    with open(os.path.join(TOOL_DIR, "web", "assets", "app.js"), encoding="utf-8") as f:
+        web_app = f.read()
+    check("URL state: copy URL button and URL sync functions",
+          'id="btnCopyUrl"' in web_index
+          and "function readUrlParams" in web_app and "function currentUrlParams" in web_app
+          and "function writeUrlState" in web_app and "function applyUrlState" in web_app)
+
     print("\n%s" % ("ALL OK" if not failures else "FAILED: " + ", ".join(failures)))
     return 0 if not failures else 1
 

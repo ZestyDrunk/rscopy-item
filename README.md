@@ -113,6 +113,16 @@ Pillow がない場合もアイコン以外は生成できます（警告を出�
   - **`Nx`**（1,917件）: 名前に `[Nx]` を含むアイテム。
   - 各ボタンの `title` に説明を表示し、stats バーに「クイック=…」と適用中の条件を表示します。
   - 定義は `extract.py` の `QUICK_FILTERS` / `QUICK_LEVEL_BANDS`、各アイテムの `q` 配列、`meta.js` の `quickFilters`。
+- **URLシェア**: 絞り込み・クイック・表示形式・表示数・並び順・ページ・詳細/比較モーダル・オプションタブの検索状態を
+  URL に自動反映（`history.replaceState`）します。アドレスバーの URL をそのまま共有でき、
+  操作パネルの **`URLコピー`** ボタンでも現在の URL をコピーできます（条件なしのときはパラメータなしの素の URL）。
+  - 主なクエリパラメータ: `q`（キーワード）`type` `job` `jobAll=1` `gender` `req` `reqMin=1` `drop` `quick`
+    `view=card` `sort` `order=desc` `p`（ページ）`ps`（表示数）
+    `tab=ops` `oq`（オプション検索）`ov=name` `op`（オプションのページ）
+    `item=ID`（単品詳細）`cmp=ベースID-NxID`（Nx比較）。
+  - 例: `?quick=bfu`（BFU 17件）、`?quick=lv775&p=2&ps=20`（775 の2ページ目・20件表示）、`?cmp=280-4911`（必勝バンダナの比較）。
+  - 不正な値は無視して既定値に戻し、URL は正規化されます。
+  - `file://` でクエリ付きの `replaceState` が拒否される環境では、同じ内容をハッシュ（`#quick=bfu`）にフォールバックします（読み込みはクエリ・ハッシュの両方に対応）。
 
 ---
 

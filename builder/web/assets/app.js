@@ -71,11 +71,155 @@
   // ---------------- state ----------------
   var state = {
     items: [], byId: {}, filtered: [],
-    page: 1, pageSize: 50, view: 'list',
+    page: 1, pageSize: 50, view: 'list', tab: 'item',
     sort: { key: 'id', asc: true },
     quick: '', modalId: null, compare: null, filterDesc: []
   };
   var opsState = { all: [], filtered: [], page: 1, pageSize: 50, view: 'table' };
+  var suppressSync = false;
+
+  // ---------------- URL state (shareable filters / view / item) ----------------
+  function readUrlParams() {
+    var out = {};
+    function parse(str) {
+      str = String(str || '').replace(/^[?#]/, '');
+      if (!str) return;
+      str.split('&').forEach(function (kv) {
+        if (!kv) return;
+        var i = kv.indexOf('=');
+        var k = i === -1 ? kv : kv.slice(0, i);
+        var v = i === -1 ? '' : kv.slice(i + 1);
+        try {
+          k = decodeURIComponent(k.replace(/\+/g, ' '));
+          v = decodeURIComponent(v.replace(/\+/g, ' '));
+        } catch (e) { return; }
+        if (k) out[k] = v;
+      });
+    }
+    parse(location.search);
+    parse(location.hash);
+    return out;
+  }
+
+  function currentUrlParams() {
+    var parts = [];
+    function add(k, v) { if (v !== '' && v != null) parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(String(v))); }
+    var qFull = $('qFull').value.trim();
+    if (qFull) add('q', qFull);
+    if ($('qType').value !== '') add('type', $('qType').value);
+    if ($('qJob').value !== '') {
+      add('job', $('qJob').value);
+      if ($('qJobAll').checked) add('jobAll', '1');
+    }
+    if ($('qGender').value !== '') add('gender', $('qGender').value);
+    var reqRaw = $('qReq').value.trim();
+    var req = reqRaw === '' ? NaN : parseInt(reqRaw, 10);
+    if (!isNaN(req)) {
+      add('req', req);
+      if ($('qReqMin').checked) add('reqMin', '1');
+    }
+    var dropRaw = $('qDrop').value.trim();
+    var drop = dropRaw === '' ? NaN : parseInt(dropRaw, 10);
+    if (!isNaN(drop)) add('drop', drop);
+    if (state.quick) add('quick', state.quick);
+    if (state.view !== 'list') add('view', state.view);
+    if (state.sort.key !== 'id' || !state.sort.asc) {
+      add('sort', state.sort.key);
+      if (!state.sort.asc) add('order', 'desc');
+    }
+    if (state.page > 1) add('p', state.page);
+    if (state.pageSize !== 50) add('ps', state.pageSize);
+    if (state.tab === 'ops') {
+      add('tab', 'ops');
+      var oq = $('opsSearch').value.trim();
+      if (oq) add('oq', oq);
+      if (opsState.view !== 'table') add('ov', opsState.view);
+      if (opsState.page > 1) add('op', opsState.page);
+    }
+    if (state.compare) add('cmp', state.compare.baseId + '-' + state.compare.nxId);
+    else if (state.modalId != null) add('item', state.modalId);
+    return parts.join('&');
+  }
+
+  function writeUrlState() {
+    if (suppressSync) return;
+    var qs = currentUrlParams();
+    var query = qs ? '?' + qs : '';
+    // Prefer a query string for clean share URLs. Some file:// environments reject
+    // history.replaceState with a query, so fall back to the hash fragment there.
+    try {
+      if (location.search !== query || location.hash) {
+        history.replaceState(null, '', location.pathname + query);
+      }
+      return;
+    } catch (e) { /* try hash fallback */ }
+    try {
+      var hash = qs ? '#' + qs : '';
+      if (location.hash !== hash || location.search) {
+        history.replaceState(null, '', location.pathname + hash);
+      }
+    } catch (e2) {
+      if (qs && location.hash !== '#' + qs) location.hash = qs;
+    }
+  }
+
+  function selectHasOption(sel, val) {
+    for (var i = 0; i < sel.options.length; i++) {
+      if (sel.options[i].value === val) return true;
+    }
+    return false;
+  }
+
+  function applyUrlState() {
+    var p = readUrlParams();
+    showTab(p.tab === 'ops' ? 'ops' : 'item', true);
+
+    if (p.q != null) $('qFull').value = p.q;
+    if (p.type != null && selectHasOption($('qType'), p.type)) $('qType').value = p.type;
+    if (p.job != null && /^\d+$/.test(p.job)) {
+      var ji = parseInt(p.job, 10);
+      if (ji >= 0 && ji < (META.jobs || []).length) {
+        $('qJob').value = String(ji);
+        $('qJobAll').checked = p.jobAll === '1';
+      }
+    }
+    if (p.gender != null && (META.genders || []).some(function (g) { return g[0] === p.gender; })) {
+      $('qGender').value = p.gender;
+    }
+    if (p.req != null && /^\d+$/.test(p.req)) {
+      $('qReq').value = String(parseInt(p.req, 10));
+      $('qReqMin').checked = p.reqMin === '1';
+    }
+    if (p.drop != null && /^\d+$/.test(p.drop)) $('qDrop').value = String(parseInt(p.drop, 10));
+    state.quick = '';
+    if (p.quick && (META.quickFilters || []).some(function (f) { return f.id === p.quick; })) state.quick = p.quick;
+    syncQuickButtons();
+
+    state.view = p.view === 'card' ? 'card' : 'list';
+    applyViewUi(state.view);
+
+    state.sort.key = 'id';
+    state.sort.asc = true;
+    if (p.sort && ['id', 'name', 'type', 'req', 'drop'].indexOf(p.sort) !== -1) {
+      state.sort.key = p.sort;
+      state.sort.asc = p.order !== 'desc';
+    }
+    if (p.ps != null && selectHasOption($('pageSize'), p.ps)) $('pageSize').value = p.ps;
+
+    $('opsSearch').value = (p.oq != null ? p.oq : '');
+    opsState.view = p.ov === 'name' ? 'name' : 'table';
+    applyOpsViewUi(opsState.view);
+
+    var page = /^\d+$/.test(p.p || '') ? parseInt(p.p, 10) : 1;
+    var opsPage = /^\d+$/.test(p.op || '') ? parseInt(p.op, 10) : 1;
+    var item = /^\d+$/.test(p.item || '') ? parseInt(p.item, 10) : null;
+    var cmp = null;
+    if (p.cmp && /^\d+-\d+$/.test(p.cmp)) {
+      var ab = p.cmp.split('-');
+      cmp = [parseInt(ab[0], 10), parseInt(ab[1], 10)];
+    }
+    return { page: page, opsPage: opsPage, item: item, cmp: cmp };
+  }
 
   // ---------------- init ----------------
   function init() {
@@ -147,18 +291,29 @@
     bindOpsEvents();
     bindModalEvents();
 
+    suppressSync = true;
+    var initState = applyUrlState();
     state.pageSize = parseInt($('pageSize').value, 10) || 50;
     runFilter();
+    if (initState.page > 1) { state.page = initState.page; render(); }
     runOpsFilter();
+    if (initState.opsPage > 1) { opsState.page = initState.opsPage; renderOps(); }
+    suppressSync = false;
+    writeUrlState();
+    if (initState.cmp) openCompare(initState.cmp[0], initState.cmp[1]);
+    else if (initState.item != null) openItemModal(initState.item);
+    writeUrlState();
   }
 
-  function showTab(name) {
+  function showTab(name, skipSync) {
+    state.tab = name === 'ops' ? 'ops' : 'item';
     Array.prototype.forEach.call(document.querySelectorAll('.main-tab-btn'), function (b) {
       b.classList.toggle('active', b.getAttribute('data-tab') === name);
     });
     Array.prototype.forEach.call(document.querySelectorAll('.tab-panel'), function (p) {
       p.classList.toggle('active', p.id === 'tab-' + name);
     });
+    if (!skipSync) writeUrlState();
   }
 
   // ---------------- selects ----------------
@@ -209,11 +364,15 @@
     }).join('');
   }
 
-  function setQuickFilter(id) {
-    state.quick = (state.quick === id) ? '' : id;
+  function syncQuickButtons() {
     Array.prototype.forEach.call(document.querySelectorAll('#quickButtons button'), function (b) {
       b.classList.toggle('active', b.getAttribute('data-quick') === state.quick);
     });
+  }
+
+  function setQuickFilter(id) {
+    state.quick = (state.quick === id) ? '' : id;
+    syncQuickButtons();
     runFilter();
   }
 
@@ -229,6 +388,10 @@
     $('btnCard').addEventListener('click', function () { setView('card'); });
     $('btnReset').addEventListener('click', resetFilters);
     $('btnCopyNames').addEventListener('click', function () { copyNames('btnCopyNames'); });
+    $('btnCopyUrl').addEventListener('click', function () {
+      writeUrlState();
+      copyText(location.href, $('btnCopyUrl'), 'コピー完了!');
+    });
 
     $('quickButtons').addEventListener('click', function (e) {
       var b = e.target.closest('button[data-quick]');
@@ -258,17 +421,22 @@
     $('qReqMin').checked = false;
     $('qDrop').value = '';
     state.quick = '';
-    Array.prototype.forEach.call(document.querySelectorAll('#quickButtons button'), function (b) { b.classList.remove('active'); });
+    syncQuickButtons();
     runFilter();
   }
 
-  function setView(mode) {
-    state.view = mode;
+  function applyViewUi(mode) {
     $('btnList').classList.toggle('active', mode === 'list');
     $('btnCard').classList.toggle('active', mode === 'card');
     $('listView').style.display = mode === 'list' ? '' : 'none';
     $('cardView').style.display = mode === 'card' ? 'grid' : 'none';
+  }
+
+  function setView(mode) {
+    state.view = mode;
+    applyViewUi(mode);
     render();
+    writeUrlState();
   }
 
   // ---------------- filtering / sorting ----------------
@@ -326,6 +494,7 @@
     state.page = 1;
     sortItems();
     render();
+    writeUrlState();
   }
 
   function doSort(key) {
@@ -334,6 +503,7 @@
     sortItems();
     state.page = 1;
     render();
+    writeUrlState();
   }
 
   function sortItems() {
@@ -503,7 +673,7 @@
           '</div>';
       }).join('');
     }
-    renderPager($('pagination'), total, state.page, size, function (p) { state.page = p; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+    renderPager($('pagination'), total, state.page, size, function (p) { state.page = p; render(); writeUrlState(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
   }
 
   function renderPager(nav, total, page, size, go) {
@@ -639,6 +809,7 @@
     body.scrollTop = 0;
     state.modalId = nxId;
     state.compare = { baseId: baseId, nxId: nxId };
+    writeUrlState();
   }
 
   function openItemModal(id, otherNxId) {
@@ -660,6 +831,7 @@
     body.scrollTop = 0;
     state.modalId = id;
     state.compare = null;
+    writeUrlState();
   }
 
   function closeItemModal() {
@@ -670,6 +842,7 @@
     document.body.classList.remove('modal-open');
     state.modalId = null;
     state.compare = null;
+    writeUrlState();
   }
 
   function bindModalEvents() {
@@ -739,13 +912,18 @@
     });
   }
 
-  function setOpsView(mode) {
-    opsState.view = mode;
+  function applyOpsViewUi(mode) {
     $('btnOpsTable').classList.toggle('active', mode === 'table');
     $('btnOpsName').classList.toggle('active', mode === 'name');
     $('opsTableView').style.display = mode === 'table' ? '' : 'none';
     $('opsNameListView').hidden = mode !== 'name';
+  }
+
+  function setOpsView(mode) {
+    opsState.view = mode;
+    applyOpsViewUi(mode);
     renderOps();
+    writeUrlState();
   }
 
   function runOpsFilter() {
@@ -755,6 +933,7 @@
     });
     opsState.page = 1;
     renderOps();
+    writeUrlState();
   }
 
   function renderOps() {
@@ -783,7 +962,7 @@
     }).join('');
 
     $('opsNameListView').textContent = opsState.filtered.map(function (o) { return o.name; }).join('\n');
-    renderPager($('opsPagination'), total, opsState.page, size, function (p) { opsState.page = p; renderOps(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+    renderPager($('opsPagination'), total, opsState.page, size, function (p) { opsState.page = p; renderOps(); writeUrlState(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
   }
 
   // ---------------- boot ----------------
