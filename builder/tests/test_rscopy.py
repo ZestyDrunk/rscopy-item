@@ -353,21 +353,25 @@ def main() -> int:
     check("meta version", res.meta["client_version"] == "0.0542" and res.meta["patch"] == "70", res.meta["display_version"])
     check("meta genders (restrictions only)", [g[0] for g in res.meta["genders"]] == ["male", "female"], res.meta["genders"])
 
-    # quick filter presets: level bands + BFU + Nx
+    # quick filter presets: level bands + BFU + 非規格装備 + Nx
     qf = res.meta.get("quickFilters") or []
     check("quick filter buttons",
-          [f["id"] for f in qf] == ["lv775", "bfu", "lv800", "lv900", "lv1000", "lv1100", "lv1250", "lv1500", "lv1750", "nx"],
+          [f["id"] for f in qf] == ["lv775", "bfu", "lv800", "lv900", "lv1000", "lv1100", "lv1250", "lv1500", "hikikaku", "nx"],
           qf)
+    hk_def = next((f for f in qf if f["id"] == "hikikaku"), {})
+    check("非規格 quick filter label/hint",
+          hk_def.get("label") == "非規格" and "1250" in hk_def.get("hint", "") and "1500" in hk_def.get("hint", "")
+          and "1750" in hk_def.get("hint", ""), hk_def)
 
     def qcount(qid):
         return sum(1 for it in res.items if qid in (it.get("q") or []))
 
     check("quick filter counts",
           (qcount("bfu"), qcount("nx"), qcount("lv775"), qcount("lv800"), qcount("lv900"), qcount("lv1000"),
-           qcount("lv1100"), qcount("lv1250"), qcount("lv1500"), qcount("lv1750"))
-          == (17, 1917, 276, 366, 125, 428, 144, 251, 91, 68),
+           qcount("lv1100"), qcount("lv1250"), qcount("lv1500"), qcount("hikikaku"))
+          == (17, 1917, 276, 366, 125, 428, 144, 183, 23, 204),
           (qcount("bfu"), qcount("nx"), qcount("lv775"), qcount("lv800"), qcount("lv900"), qcount("lv1000"),
-           qcount("lv1100"), qcount("lv1250"), qcount("lv1500"), qcount("lv1750")))
+           qcount("lv1100"), qcount("lv1250"), qcount("lv1500"), qcount("hikikaku")))
     bfu_ids = sorted(it["id"] for it in res.items if "bfu" in (it.get("q") or []))
     check("BFU quick filter = 17 BFU base items (8285..8301)",
           bfu_ids == list(range(8285, 8302)), bfu_ids)
@@ -378,6 +382,29 @@ def main() -> int:
           "bfu" not in items[8342].get("q", []) and "bfu" not in items[8775].get("q", [])
           and "lv800" in items[8342].get("q", []),
           (items[8342].get("q"), items[8775].get("q")))
+
+    # 非規格装備: raw +0x210 == 0x000B, IDs 14200..14403 (68 x req 1250/1500/1750)
+    hk_ids = sorted(it["id"] for it in res.items if "hikikaku" in (it.get("q") or []))
+    check("非規格 quick filter = IDs 14200..14403 (204 items)",
+          hk_ids == list(range(14200, 14404)), (len(hk_ids), hk_ids[:3], hk_ids[-3:]))
+    hk_reqs = {lv: sum(1 for it in res.items if "hikikaku" in (it.get("q") or []) and it["req"] == lv)
+               for lv in (1250, 1500, 1750)}
+    check("非規格 req breakdown 68/68/68", hk_reqs == {1250: 68, 1500: 68, 1750: 68}, hk_reqs)
+    check("level bands exclude 非規格; no item is in both",
+          all(not ({"hikikaku", "lv1250"} <= set(it.get("q") or []))
+              and not ({"hikikaku", "lv1500"} <= set(it.get("q") or []))
+              and "lv1750" not in (it.get("q") or [])
+              for it in res.items))
+    check("1250UMU (12818) and Corrupted Force (12502) stay in lv1250",
+          "lv1250" in items[12818].get("q", []) and "hikikaku" not in items[12818].get("q", [])
+          and "lv1250" in items[12502].get("q", []) and "hikikaku" not in items[12502].get("q", []),
+          (items[12818].get("q"), items[12502].get("q")))
+    check("1500 non-非規格 (宿命 14146) stays in lv1500",
+          "lv1500" in items[14146].get("q", []) and "hikikaku" not in items[14146].get("q", []),
+          items[14146].get("q"))
+    check("1750 items are all 非規格 only",
+          all(it.get("q") == ["hikikaku"] for it in res.items if it["req"] == 1750),
+          [(it["id"], it.get("q")) for it in res.items if it["req"] == 1750][:3])
 
     # shareable URL state (web assets)
     with open(os.path.join(TOOL_DIR, "web", "index.html"), encoding="utf-8") as f:

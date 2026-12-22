@@ -632,6 +632,18 @@
     return head + nxBoxHtml(it, true) + '<div class="detail-grid">' + secs + '</div>';
   }
 
+  function updateQuickHint() {
+    var el = $('quickHint');
+    if (!el) return;
+    var hint = '';
+    if (state.quick) {
+      var qf = (META.quickFilters || []).filter(function (f) { return f.id === state.quick; })[0];
+      if (qf && qf.hint) hint = qf.hint;
+    }
+    el.textContent = hint;
+    el.hidden = !hint;
+  }
+
   function render() {
     var total = state.filtered.length;
     var size = state.pageSize;
@@ -645,6 +657,7 @@
       : '';
     $('itemStats').innerHTML = '表示中: <b>' + total.toLocaleString() + '</b> / 全 <b>' + state.items.length.toLocaleString() + '</b> 件' +
       '　（' + state.page + ' / ' + pages + ' ページ）' + fdesc;
+    updateQuickHint();
 
     if (state.view === 'list') {
       var html = pageData.map(function (it) {

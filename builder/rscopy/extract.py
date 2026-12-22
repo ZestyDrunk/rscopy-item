@@ -34,12 +34,18 @@ GENDER_LABELS = {"shared": "共用", "male": "男性専用", "female": "女性�
 GENDER_RESTRICTED = ("male", "female")   # 明示的な性別制限がある値のみ表示・絞り込み対象にする
 GENDERS = [["male", "男性専用"], ["female", "女性専用"]]
 DROP_COEF_OFF = 438   # CBasicItemData::m_wCorrectDropChance (2.4 tail layout)
-# Quick filter presets (single-select buttons).  Level bands are exact required levels.
-QUICK_LEVEL_BANDS = (775, 800, 900, 1000, 1100, 1250, 1500, 1750)
+# Quick filter presets (single-select buttons).
+# Level bands are exact required levels, excluding 非規格装備 (which has its own button;
+# its req 1750 tier is the only req 1750 content, so there is no separate 1750 button).
+QUICK_LEVEL_BANDS = (775, 800, 900, 1000, 1100, 1250, 1500)
 # Raw record +0x206 (u16): bit3 (0x0008) marks Black Fire Unique / relic items.
 # Requiring reqLv == 775 keeps exactly the 17 BFU base items (relics are req 800).
 BFU_FLAG_OFF = 0x206
 BFU_FLAG_BIT = 0x0008
+# Raw record +0x210 (u16) == 0x000B marks 非規格装備 (204 items: IDs 14200..14403,
+# 68 systems x req 1250/1500/1750).  No other item has this value.
+HIKIKAKU_FLAG_OFF = 0x210
+HIKIKAKU_FLAG_VALUE = 0x000B
 QUICK_FILTERS = [
     {"id": "lv775", "label": "775", "title": "要求Lv 775"},
     {"id": "bfu", "label": "BFU", "title": "ブラックファイヤーユニーク（要求Lv 775・BFU 本体）"},
@@ -47,9 +53,10 @@ QUICK_FILTERS = [
     {"id": "lv900", "label": "900", "title": "要求Lv 900"},
     {"id": "lv1000", "label": "1000", "title": "要求Lv 1000"},
     {"id": "lv1100", "label": "1100", "title": "要求Lv 1100"},
-    {"id": "lv1250", "label": "1250", "title": "要求Lv 1250"},
-    {"id": "lv1500", "label": "1500", "title": "要求Lv 1500"},
-    {"id": "lv1750", "label": "1750", "title": "要求Lv 1750"},
+    {"id": "lv1250", "label": "1250", "title": "要求Lv 1250（非規格装備を除く）"},
+    {"id": "lv1500", "label": "1500", "title": "要求Lv 1500（非規格装備を除く）"},
+    {"id": "hikikaku", "label": "非規格", "title": "非規格装備（要求Lv 1250/1500/1750・全204件）",
+     "hint": "非規格は 1250 / 1500 / 1750 で絞り込めます（「要求Lv」に入力）"},
     {"id": "nx", "label": "Nx", "title": "[Nx] 版アイテム"},
 ]
 
@@ -607,8 +614,11 @@ def extract(
         mask = normalize_job_mask(_u32(rec.raw, 466))
         req = _u16(rec.raw, 120)
         q: List[str] = []
-        if req in QUICK_LEVEL_BANDS:
+        hikikaku = _u16(rec.raw, HIKIKAKU_FLAG_OFF) == HIKIKAKU_FLAG_VALUE
+        if req in QUICK_LEVEL_BANDS and not hikikaku:
             q.append("lv%d" % req)
+        if hikikaku:
+            q.append("hikikaku")
         if "[Nx]" in name:
             q.append("nx")
         if req == 775 and (_u16(rec.raw, BFU_FLAG_OFF) & BFU_FLAG_BIT):

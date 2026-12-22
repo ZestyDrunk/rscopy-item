@@ -164,7 +164,7 @@ a { color: var(--accent); }
 .quick-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
 .quick-buttons button {
   height: 34px;
-  padding: 0 13px;
+  padding: 0 11px;
   border-radius: 999px;
   border: 1px solid #cbd5e1;
   background: #fff;
@@ -178,6 +178,8 @@ a { color: var(--accent); }
 .stats-bar { margin: 12px 2px 0; font-size: 13px; color: #475569; }
 .stats-bar b { color: var(--accent-dark); }
 .stats-filter { display: inline-block; margin-left: 10px; padding: 1px 9px; border-radius: 999px; background: var(--gold-soft); color: #8a4b04; border: 1px solid #f2cf8a; font-size: 12px; font-weight: 600; }
+.quick-hint { display: inline-block; margin-left: 8px; padding: 1px 9px; border-radius: 999px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 12px; font-weight: 600; }
+.quick-hint[hidden] { display: none; }
 
 /* ---------- item table ---------- */
 .table-card { overflow-x: auto; }
