@@ -47,11 +47,11 @@ class Localizer:
             self._rs_sub_maps[pk] = {(e.id, e.sub): e for e in arr}
         self._cat_cache: Dict[int, Dict[int, tuple]] = {}
         for c in catalog.categories():
-            if c in (67, 68, 163, 22, 23, 30, 74, 75, 25):
+            if c in (67, 68, 163, 22, 23, 30, 74, 75, 25, 9):
                 self._cat_cache[c] = catalog.map_key1(c)
         self._llt_maps: Dict[int, Dict[int, str]] = {}
         if jllt is not None:
-            for pk in (22, 23, 30, 67, 68, 74, 75, 69, 70, 71, 72, 73, 2, 25):
+            for pk in (22, 23, 30, 67, 68, 74, 75, 69, 70, 71, 72, 73, 2, 25, 9):
                 self._llt_maps[pk] = jllt.text_map(pk)
         self.stats: Dict[str, int] = {}
 
@@ -110,6 +110,11 @@ class Localizer:
         """Game message text (catalog 25 / LLT pack 25), e.g. stat names."""
         v = self._ja_cat(25, msg_id) or self._llt(25, msg_id)
         return textfmt.strip_color_tags(v).strip() if v else default
+
+    def carpet_name(self, idx: int) -> Optional[str]:
+        """Magic carpet name (catalog 9 / LLT pack 9) used for GenerateData [carpet0]."""
+        v = self._ja_cat(9, idx) or self._llt(9, idx)
+        return textfmt.strip_color_tags(v).strip() if v else None
 
     def effect_template(self, code: int) -> Optional[str]:
         v = self._ja_cat(22, code) or self._llt(22, code)

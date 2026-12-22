@@ -81,6 +81,11 @@ def resolve_unique_template(code: int) -> int:
 UNIQUE_ARRAY_OFF = 794      # 12 slots x 34 bytes (effect u16 + 8 x int32) - what the 2.4 client reads
 UNIQUE_SLOTS = 12
 GEN_PAIRS_OFF = 150         # m_aValue[2][2] (min/max pairs)
+# GenerateData effects 1013/1014 (0x3F5/0x3F6) embed the carpet name instead of
+# "[carpet0]" (FUN_140282c70 special branch).  The carpet index is the u32 at
+# raw +0x262 + (selector0 & 0xf) * 4 and the name comes from catalog/LLT pack 9.
+GEN_CARPET_EFFECTS = (0x3F5, 0x3F6)
+GEN_CARPET_OFF = 0x262
 
 
 class ExtractError(Exception):
@@ -244,6 +249,24 @@ def _glyph_effect(loc: Localizer, effect: int, values: List[int]) -> str:
     return "効果コード %d" % effect
 
 
+def _format_gen_carpet(raw: bytes, tmpl: str, selectors: List[int], loc: Localizer) -> Optional[str]:
+    """FUN_140282c70's 0x3F5/0x3F6 branch: replace "[carpet0]" with the carpet name."""
+    if "[carpet0]" not in tmpl:
+        return None
+    sel = selectors[0] if selectors else 0
+    off = GEN_CARPET_OFF + (sel & 0xF) * 4
+    if off + 4 > len(raw):
+        return None
+    cidx = struct.unpack_from("<I", raw, off)[0]
+    if cidx < 1 or cidx > 0x7E:
+        return None
+    cname = loc.carpet_name(cidx)
+    if not cname:
+        return None
+    s = textfmt.strip_color_tags(tmpl.replace("[carpet0]", cname)).strip()
+    return s or None
+
+
 def _build_item_sections(rec: itemdb.ItemRecord, loc: Localizer) -> List[List[object]]:
     raw = rec.raw
     kind = _u16(raw, 76)
@@ -277,12 +300,20 @@ def _build_item_sections(rec: itemdb.ItemRecord, loc: Localizer) -> List[List[ob
         if effect != 0:
             continue
         tmpl = loc.effect_template(effect)
-        if tmpl:
-            s = textfmt.strip_color_tags(textfmt.format_template_gen(tmpl, selectors, pairs)).strip()
+        if not tmpl:
+            lines.append("防御力")
+            continue
+        if effect in GEN_CARPET_EFFECTS:
+            s = _format_gen_carpet(raw, tmpl, selectors, loc)
             if s:
                 lines.append(s)
-        else:
-            lines.append("防御力")
+            continue
+        formatted = textfmt.format_template_gen(tmpl, selectors, pairs, code=effect)
+        if formatted is None:
+            continue
+        s = textfmt.strip_color_tags(formatted).strip()
+        if s:
+            lines.append(s)
     price = _i32(raw, 96)
     if price:
         lines.append("価格: %s G" % format(price, ","))
@@ -298,11 +329,21 @@ def _build_item_sections(rec: itemdb.ItemRecord, loc: Localizer) -> List[List[ob
         if effect == 0:
             continue
         tmpl = loc.effect_template(effect)
-        if tmpl:
-            s = textfmt.strip_color_tags(textfmt.format_template_gen(tmpl, selectors, pairs)).strip()
-            eff_lines.append(s or ("効果コード %d" % effect))
-        else:
+        if not tmpl:
             eff_lines.append("効果コード %d" % effect)
+            continue
+        if effect in GEN_CARPET_EFFECTS:
+            s = _format_gen_carpet(raw, tmpl, selectors, loc)
+            if s:
+                eff_lines.append(s)
+            continue
+        formatted = textfmt.format_template_gen(tmpl, selectors, pairs, code=effect)
+        if formatted is None:
+            # RSCopy 2.4 の GenerateData パーサが中断（添字 4 以上・選択子 2 以上・数字なし）→ 行を出さない
+            continue
+        s = textfmt.strip_color_tags(formatted).strip()
+        if s:
+            eff_lines.append(s)
     if eff_lines:
         sections.append(["特殊効果", eff_lines])
 

@@ -62,6 +62,30 @@ def main() -> int:
           textfmt.format_template_gen("防御力 +[0]", [0, 0, 0, 0], [(20, 21), (0, 0)]) == "防御力 +20~21")
     check("gen template second pair selector",
           textfmt.format_template_gen("全状態異常抵抗(％) +[0％]", [1, 0, 0, 0], [(14, 15), (9, 11)]) == "全状態異常抵抗(％) +9~11％")
+    # RSCopy 2.4 FUN_140282c70 GenerateData parser quirks
+    gt = textfmt.format_template_gen
+    check("gen template [F0]/[F1.1%]/[F2] placeholders (atoi-style skip, suffix -> ％)",
+          gt("力 [F0] あたりの…増加 [F1.1%] (最大重複数 [F2]回)", [0, 0, 1, 2], [(21, 23), (23, 25)], code=931)
+          == "力 21~23 あたりの…増加 21~23％ (最大重複数 23~25回)")
+    check("gen template [carving_name] skips to the next digit",
+          gt("刻印[carving_name]レベル[0]", [0, 1, 0, 0], [(1, 30), (1, 1)], code=773) == "刻印1~30")
+    check("gen template [drop_level0]",
+          gt("ドロップレベル [drop_level0]の…成功確率 [1]％", [0, 1, 0, 0], [(1, 100), (10, 90)], code=127)
+          == "ドロップレベル 1~100の…成功確率 10~90％")
+    check("gen template expression [(0*1)] / [+(0*1)]",
+          gt("残りHPを [(0*1)] ポイントに変更", [0, 1, 0, 0], [(1, 1), (1, 1)], code=354) == "残りHPを 1 ポイントに変更"
+          and gt("力 [+(0*1)]", [0, 1, 0, 0], [(1, 1), (3, 3)], code=358) == "力 +3")
+    check("gen template selector >= 2 / digit-less placeholder aborts",
+          gt("[F0] [F1] [F2]", [0, 1, 2, 3], [(0, 0), (0, 0)], code=958) is None
+          and gt("残り [remainSecretDungeonCount]回", [0, 0, 0, 0], [(1, 1), (0, 0)], code=504) is None)
+    check("gen template per-effect formulas (0x150..0x15E)",
+          gt("[0％]確率でダメージ [0％]減少", [0, 0, 0, 0], [(1, 1), (0, 0)], code=336)
+          == "1％確率でダメージ 21％減少"
+          and gt("[0]秒ごとにCPを [0]回復", [0, 0, 0, 0], [(1, 1), (0, 0)], code=337)
+          == "7秒ごとにCPを 3回復"
+          and gt("最大HP +[0]", [0, 0, 0, 0], [(10, 10), (0, 0)], code=349) == "最大HP +1000"
+          and gt("[0％]確率で火属性ダメージ [0] 追加", [0, 0, 0, 0], [(5, 5), (0, 0)], code=339)
+          == "5％確率で火属性ダメージ 1100 追加")
     check("direct template omitted parenthetical",
           textfmt.format_template("中毒攻撃 - 秒間ダメージ [1]([0]秒)", [20, 0, 0, 0, -1, -1, -1, -1]) == "中毒攻撃 - 秒間ダメージ 20")
     check("direct template omitted time unit",
@@ -154,8 +178,46 @@ def main() -> int:
     check("item 128 defense", "防御力 +2" in section(items, 128, "基本情報"), section(items, 128, "基本情報"))
     check("item 360 defense range", "防御力 +20~21" in section(items, 360, "基本情報"), section(items, 360, "基本情報"))
     check("item 6448 generate data",
-          section(items, 6448, "特殊効果") == ["すべてのステータス 20増加", "2000レベル未満キャラクターの狩り経験値獲得量の増加 10%"],
+          section(items, 6448, "特殊効果") == ["すべてのステータス 20増加", "2000レベル未満キャラクターの狩り経験値獲得量の増加 10％"],
           section(items, 6448, "特殊効果"))
+    # GenerateData odd placeholders / formulas (FUN_140282c70)
+    check("item 12506 [F0]/[F1.1%]/[F2] special effect",
+          section(items, 12506, "特殊効果") == [
+              "武器最小攻撃力 +21~23", "武器最大攻撃力 +23~25",
+              "力 21~23 あたりの限界突破称号の物理ダメージ制限超過量適用(％) 増加 21~23％ (最大重複数 23~25回)"],
+          section(items, 12506, "特殊効果"))
+    check("item 12504 magic type [F...] special effect",
+          "知識 50~60 あたりの限界突破称号の魔法ダメージ制限超過量適用(％) 増加 50~60％ (最大重複数 0回)"
+          in section(items, 12504, "特殊効果"), section(items, 12504, "特殊効果"))
+    check("items with selector >= 2 omit that GenerateData line (client aborts)",
+          section(items, 8769, "特殊効果") == [] and section(items, 12952, "特殊効果") == []
+          and section(items, 13316, "特殊効果") == [],
+          (section(items, 8769, "特殊効果"), section(items, 12952, "特殊効果")))
+    check("item 4456 [(0*1)] expression", section(items, 4456, "特殊効果") == ["残りHPを 1 ポイントに変更"],
+          section(items, 4456, "特殊効果"))
+    check("item 4842 [+(0*1)] expression", section(items, 4842, "特殊効果") == ["刻印レベル1", "力 +3"],
+          section(items, 4842, "特殊効果"))
+    check("item 13431 / 13625 [carpet0] replacement",
+          section(items, 13431, "特殊効果") == ["シャボン玉 絨毯キットエンブレムに登録"]
+          and section(items, 13625, "特殊効果") == ["ピクセル カーペット召喚"],
+          (section(items, 13431, "特殊効果"), section(items, 13625, "特殊効果")))
+    check("item 11351 [carving_name] skip", section(items, 11351, "特殊効果") == ["刻印1~30"],
+          section(items, 11351, "特殊効果"))
+    check("item 611 [drop_level0]", section(items, 611, "特殊効果")
+          == ["ドロップレベル 1~100のレアアイテムをランダムに生成する。成功確率 10~90％"],
+          section(items, 611, "特殊効果"))
+    check("item 7306 / 11339 digit-less placeholder lines omitted",
+          section(items, 7306, "特殊効果") == [] and section(items, 11339, "特殊効果") == [],
+          (section(items, 7306, "特殊効果"), section(items, 11339, "特殊効果")))
+    check("GenerateData formula effects",
+          section(items, 4532, "特殊効果") == ["刻印レベル1", "1％確率で受けたダメージ 21％を減少"]
+          and section(items, 4536, "特殊効果") == ["刻印レベル1", "レベル10のファミリアに 2分間 変身"]
+          and section(items, 4686, "特殊効果") == ["最大HP +1000"]
+          and section(items, 4497, "特殊効果") == ["刻印レベル1", "1％確率で火属性ダメージ 300 追加"],
+          (section(items, 4532, "特殊効果"), section(items, 4536, "特殊効果"), section(items, 4686, "特殊効果")))
+    check("no unresolved bracket placeholders in 基本情報/特殊効果",
+          all("[" not in l and "]" not in l for it in res.items for sname in ("基本情報", "特殊効果")
+              for l in section(items, it["id"], sname)))
 
     # 12-slot unique array at +794 (2.4 layout, int32 values) + RSCopy remap table
     check("item 360 unique options (remapped)",
