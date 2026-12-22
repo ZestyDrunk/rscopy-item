@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RSCopy アイテムデータ</title>
+  <link rel="icon" type="image/png" href="assets/icon-64.png">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand">
+      <img class="brand-icon" src="assets/chest.svg" alt="">
+      <div>
+        <h1 id="siteTitle">RSCopy アイテムデータ</h1>
+        <div class="sub">
+          <span id="versionBadge" class="badge">version -</span>
+          <span id="generatedAt" class="muted"></span>
+        </div>
+      </div>
+    </div>
+    <div id="headerCounts" class="header-counts"></div>
+  </header>
+
+  <nav class="main-tabs" role="tablist">
+    <button class="main-tab-btn active" data-tab="item" role="tab">アイテム</button>
+    <button class="main-tab-btn" data-tab="ops" role="tab">オプション</button>
+  </nav>
+
+  <!-- ===================== アイテムタブ ===================== -->
+  <section id="tab-item" class="tab-panel active">
+    <div class="controls card">
+      <div class="filter-grid">
+        <div class="field field-wide">
+          <label for="qFull">キーワード</label>
+          <input type="text" id="qFull" placeholder="名称・種別・効果などから検索" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="qType">種別</label>
+          <select id="qType"></select>
+        </div>
+        <div class="field">
+          <label for="qJob">職業</label>
+          <div class="inline">
+            <select id="qJob"></select>
+            <label class="check" title="全職業のアイテムも検索結果に含める"><input type="checkbox" id="qJobAll">全職業含む</label>
+          </div>
+        </div>
+        <div class="field">
+          <label for="qGender">性別</label>
+          <select id="qGender"></select>
+        </div>
+        <div class="field">
+          <label for="qReq">要求Lv</label>
+          <div class="inline">
+            <input type="number" id="qReq" min="0" placeholder="0">
+            <label class="check"><input type="checkbox" id="qReqMin">以上</label>
+          </div>
+        </div>
+        <div class="field">
+          <label for="qDrop">DropLv</label>
+          <input type="number" id="qDrop" min="0" placeholder="0">
+        </div>
+        <div class="field">
+          <label for="pageSize">表示数</label>
+          <select id="pageSize">
+            <option value="20">20</option>
+            <option value="50" selected>50</option>
+            <option value="100">100</option>
+            <option value="200">200</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>表示形式</label>
+          <div class="seg">
+            <button id="btnList" class="active" type="button">リスト</button>
+            <button id="btnCard" type="button">カード</button>
+          </div>
+        </div>
+        <div class="field field-actions">
+          <label>&nbsp;</label>
+          <div class="seg">
+            <button id="btnReset" type="button">条件クリア</button>
+            <button id="btnCopyNames" type="button" class="btn-accent">名称のみコピー</button>
+          </div>
+        </div>
+      </div>
+      <div class="quick-row" id="quickRow">
+        <span class="quick-label">クイック絞り込み</span>
+        <div id="quickButtons" class="quick-buttons"></div>
+        <span class="muted" id="quickNote">（データを見てからボタンを追加予定）</span>
+      </div>
+    </div>
+
+    <div class="stats-bar">
+      <span id="itemStats">読み込み中...</span>
+    </div>
+
+    <div id="listView" class="card table-card">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th class="sortable col-id" data-sort="id">ID <span class="arrow"></span></th>
+            <th class="sortable" data-sort="name">名称 <span class="arrow"></span></th>
+            <th class="sortable col-type" data-sort="type">種別 <span class="arrow"></span></th>
+            <th class="col-gender">性別</th>
+            <th class="sortable col-num" data-sort="req">要求Lv <span class="arrow"></span></th>
+            <th class="sortable col-num" data-sort="drop">DropLv <span class="arrow"></span></th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+      <div id="emptyMessage" class="empty" hidden>該当するアイテムがありません。</div>
+    </div>
+
+    <div id="cardView" class="card-grid"></div>
+    <div id="pagination" class="pagination"></div>
+  </section>
+
+  <!-- ===================== オプションタブ ===================== -->
+  <section id="tab-ops" class="tab-panel">
+    <div class="controls card">
+      <div class="filter-grid">
+        <div class="field field-wide">
+          <label for="opsSearch">オプション検索</label>
+          <input type="text" id="opsSearch" placeholder="名前・効果・コードから検索" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>表示形式</label>
+          <div class="seg">
+            <button id="btnOpsTable" class="active" type="button">テーブル</button>
+            <button id="btnOpsName" type="button">名称のみ</button>
+          </div>
+        </div>
+        <div class="field field-actions">
+          <label>&nbsp;</label>
+          <div class="seg">
+            <button id="btnOpsCopy" type="button" class="btn-accent">表示中の名称をコピー</button>
+          </div>
+        </div>
+      </div>
+      <div class="quick-row">
+        <span class="muted">「接頭辞（プレフィックス）」の一覧です。効果テキストは RSCopy 2.4 クライアントの接頭辞表示処理（LLT の効果テンプレート使い分け・範囲値）に合わせて生成しています。タイプ欄のツールチップに使用テンプレート（pack:id）を表示します。</span>
+      </div>
+    </div>
+
+    <div class="stats-bar">
+      <span id="opsStats"></span>
+    </div>
+
+    <div id="opsTableView" class="card table-card">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th class="col-id">ID</th>
+            <th>名前</th>
+            <th>効果</th>
+            <th class="col-num">タイプ</th>
+            <th class="col-num">分類コード</th>
+            <th class="col-num">価格</th>
+          </tr>
+        </thead>
+        <tbody id="opsBody"></tbody>
+      </table>
+    </div>
+    <div id="opsNameListView" class="card name-list" hidden></div>
+    <div id="opsPagination" class="pagination"></div>
+  </section>
+
+  <footer class="site-footer">
+    <div id="footerInfo"></div>
+    <div class="muted">アイテムアイコン: RSCopy <code>data/Misc/iconItem.smi</code> をスプライトシート化して使用。</div>
+    <div class="muted">Site icon: “locked-chest” by Lorc, <a href="https://game-icons.net/" target="_blank" rel="noopener">game-icons.net</a> (CC BY 3.0), recoloured.</div>
+  </footer>
+
+  <div id="itemModal" class="modal" hidden>
+    <div class="modal-backdrop" data-close="1"></div>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-label="アイテム詳細">
+      <button type="button" class="modal-close" data-close="1" aria-label="閉じる">×</button>
+      <div class="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="data/meta.js"></script>
+  <script src="data/items.js"></script>
+  <script src="data/prefixes.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

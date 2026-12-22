@@ -1,0 +1,787 @@
+/* RSCopy item data viewer (static, no external dependencies) */
+(function () {
+  'use strict';
+
+  var META = window.RS_META || {};
+  var RAW_ITEMS = window.RS_ITEMS || [];
+  var RAW_PREFIXES = window.RS_PREFIXES || [];
+
+  function $(id) { return document.getElementById(id); }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function typeName(t) {
+    var m = META.types || {};
+    return m[String(t)] || ('種別 ' + t);
+  }
+
+  function dropLabel(v) {
+    return (v === 9999 || v === 0) ? '-' : String(v);
+  }
+
+  // ---------------- gender ----------------
+  // 性別は「男性専用」「女性専用」と明示されている場合だけ表示する。
+  // 共用 (0x30) / 指定なし (0) は制限なしなのでバッジも行も出さない
+  // （剣士専用の剣のように職業マスクだけで実質男性専用になるケースがあるため）。
+  var GENDER_LABELS = {};
+  var GENDER_CLASS = { male: 'g-male', female: 'g-female' };
+  (META.genders || []).forEach(function (g) {
+    if (g[0] === 'male' || g[0] === 'female') GENDER_LABELS[g[0]] = g[1];
+  });
+
+  function genderRestriction(g) {
+    return (g === 'male' || g === 'female') ? g : '';
+  }
+
+  function genderLabel(g) {
+    return GENDER_LABELS[g] || '';
+  }
+
+  function genderBadge(g) {
+    var r = genderRestriction(g);
+    if (!r) return '';
+    return '<span class="gbadge ' + GENDER_CLASS[r] + '" title="性別: ' + esc(genderLabel(r)) + '">' + esc(genderLabel(r)) + '</span>';
+  }
+
+  function nxBadge(it) {
+    return it.isNx ? '<span class="nxbadge" title="Nx版アイテム（ベースとは別レコード）">Nx</span>' : '';
+  }
+
+  // ---------------- item icons (sprite sheet from iconItem.smi) ----------------
+  function iconHtml(shape, scale) {
+    scale = scale || 1;
+    var ic = META.icons;
+    var px = 34 * scale;
+    if (!ic || shape == null || shape < 0 || shape >= ic.count) {
+      return '<span class="item-icon item-icon-empty" style="width:' + px + 'px;height:' + px + 'px" aria-hidden="true"></span>';
+    }
+    var s = ic.size, col = shape % ic.cols, row = Math.floor(shape / ic.cols);
+    var cell = s * scale;
+    var style = 'width:' + cell + 'px;height:' + cell + 'px;' +
+      'background-image:url(' + ic.url + ');' +
+      'background-size:' + (ic.cols * cell) + 'px ' + (ic.rows * cell) + 'px;' +
+      'background-position:' + (-col * cell) + 'px ' + (-row * cell) + 'px';
+    return '<span class="item-icon" style="' + style + '" aria-hidden="true"></span>';
+  }
+
+  // ---------------- state ----------------
+  var state = {
+    items: [], byId: {}, filtered: [],
+    page: 1, pageSize: 50, view: 'list',
+    sort: { key: 'id', asc: true },
+    quick: '', modalId: null, compare: null, filterDesc: []
+  };
+  var opsState = { all: [], filtered: [], page: 1, pageSize: 50, view: 'table' };
+
+  // ---------------- init ----------------
+  function init() {
+    // header
+    if (META.title) document.title = META.title;
+    $('siteTitle').textContent = META.title || 'RSCopy アイテムデータ';
+    $('versionBadge').textContent = META.display_version || 'version -';
+    $('generatedAt').textContent = META.generated_at ? ('生成日時: ' + META.generated_at) : '';
+    var c = META.counts || {};
+    $('headerCounts').innerHTML =
+      '<div class="pill"><b>' + (c.items || 0) + '</b>アイテム</div>' +
+      '<div class="pill"><b>' + (c.prefixes || 0) + '</b>オプション</div>' +
+      '<div class="pill"><b>' + ((META.jobs || []).length) + '</b>職業</div>';
+
+    // footer
+    var src = META.source || {};
+    var lines = [];
+    lines.push('対象: ' + (META.display_version || 'RSCopy') + (META.patch_date ? '（Patch ' + META.patch + ' / ' + META.patch_date + '）' : ''));
+    if (src.item_utf8_dat) lines.push('item_utf8.dat: ' + src.item_utf8_dat.size.toLocaleString() + ' bytes, sha256 ' + String(src.item_utf8_dat.sha256 || '').slice(0, 16) + '…');
+    if (src.japanese_llt) lines.push('japanese.llt: ' + src.japanese_llt.size.toLocaleString() + ' bytes');
+    if (src.catalog_json) lines.push('catalog.json: ' + src.catalog_json.size.toLocaleString() + ' bytes');
+    $('footerInfo').textContent = lines.join(' ／ ');
+
+    // tabs
+    Array.prototype.forEach.call(document.querySelectorAll('.main-tab-btn'), function (btn) {
+      btn.addEventListener('click', function () { showTab(btn.getAttribute('data-tab')); });
+    });
+
+    // item data
+    state.items = RAW_ITEMS.map(function (raw) {
+      var tn = typeName(raw.type);
+      var g = raw.gender || 'shared';
+      var textParts = [raw.name || '', tn];
+      if (genderRestriction(g)) textParts.push(genderLabel(g));
+      (raw.sections || []).forEach(function (sec) {
+        textParts.push(sec[0]);
+        (sec[1] || []).forEach(function (l) { textParts.push(l); });
+      });
+      return {
+        id: raw.id, name: raw.name || '', type: raw.type, req: raw.req || 0, drop: raw.drop || 0,
+        dropCoef: raw.dropCoef || 0, costumeId: (raw.costumeId == null ? null : raw.costumeId),
+        jobMask: raw.jobMask >>> 0, sections: raw.sections || [],
+        gender: g, icon: (raw.shape == null ? -1 : raw.shape),
+        nxBase: (raw.nxBase == null ? null : raw.nxBase), nxIds: raw.nxIds || [],
+        isNx: raw.nxBase != null || String(raw.name || '').indexOf('[Nx]') !== -1,
+        q: raw.q || [],
+        _type: tn,
+        _search: textParts.join(' ').toLowerCase(),
+        _nameLc: String(raw.name || '').toLowerCase()
+      };
+    });
+    state.byId = {};
+    state.items.forEach(function (it) { state.byId[it.id] = it; });
+
+    opsState.all = RAW_PREFIXES.map(function (p) {
+      return {
+        id: p.id, name: p.name || '', effect: p.effect || '', type: p.type,
+        typeText: (p.typeText == null ? null : p.typeText), typeRef: p.typeRef || null,
+        code: p.code, price: p.price || 0, dropLv: (p.dropLv == null ? null : p.dropLv),
+        _search: ([p.id, p.name || '', p.effect || '', p.code, p.type].join(' ')).toLowerCase()
+      };
+    });
+
+    buildTypeSelect();
+    buildJobSelect();
+    buildGenderSelect();
+    buildQuickButtons();
+    bindItemEvents();
+    bindOpsEvents();
+    bindModalEvents();
+
+    state.pageSize = parseInt($('pageSize').value, 10) || 50;
+    runFilter();
+    runOpsFilter();
+  }
+
+  function showTab(name) {
+    Array.prototype.forEach.call(document.querySelectorAll('.main-tab-btn'), function (b) {
+      b.classList.toggle('active', b.getAttribute('data-tab') === name);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.tab-panel'), function (p) {
+      p.classList.toggle('active', p.id === 'tab-' + name);
+    });
+  }
+
+  // ---------------- selects ----------------
+  function buildTypeSelect() {
+    var sel = $('qType');
+    var html = '<option value="">(すべて)</option>';
+    (META.typeGroups || []).forEach(function (g) {
+      html += '<optgroup label="' + esc(g.label) + '">';
+      g.types.forEach(function (t) {
+        html += '<option value="' + t + '">' + esc(typeName(t)) + '</option>';
+      });
+      html += '</optgroup>';
+    });
+    sel.innerHTML = html;
+  }
+
+  function buildJobSelect() {
+    var sel = $('qJob');
+    var html = '<option value="">(すべて)</option>';
+    (META.jobs || []).forEach(function (name, i) {
+      html += '<option value="' + i + '">' + esc(name) + '</option>';
+    });
+    sel.innerHTML = html;
+  }
+
+  function buildGenderSelect() {
+    var sel = $('qGender');
+    var html = '<option value="">(すべて)</option>';
+    (META.genders || []).forEach(function (g) {
+      html += '<option value="' + esc(g[0]) + '">' + esc(g[1]) + '</option>';
+    });
+    sel.innerHTML = html;
+  }
+
+  function buildQuickButtons() {
+    var wrap = $('quickButtons');
+    var note = $('quickNote');
+    var defs = META.quickFilters || [];
+    if (!defs.length) {
+      wrap.innerHTML = '';
+      if (note) note.hidden = false;
+      return;
+    }
+    if (note) note.hidden = true;
+    wrap.innerHTML = defs.map(function (f) {
+      return '<button type="button" data-quick="' + esc(f.id) + '">' + esc(f.label) + '</button>';
+    }).join('');
+  }
+
+  function setQuickFilter(id) {
+    state.quick = (state.quick === id) ? '' : id;
+    Array.prototype.forEach.call(document.querySelectorAll('#quickButtons button'), function (b) {
+      b.classList.toggle('active', b.getAttribute('data-quick') === state.quick);
+    });
+    runFilter();
+  }
+
+  // ---------------- item events ----------------
+  function bindItemEvents() {
+    var t;
+    $('qFull').addEventListener('input', function () { clearTimeout(t); t = setTimeout(runFilter, 120); });
+    ['qType', 'qJob', 'qJobAll', 'qGender', 'qReq', 'qReqMin', 'qDrop', 'pageSize'].forEach(function (id) {
+      $(id).addEventListener('change', runFilter);
+      if (id === 'qReq' || id === 'qDrop') $(id).addEventListener('input', function () { clearTimeout(t); t = setTimeout(runFilter, 200); });
+    });
+    $('btnList').addEventListener('click', function () { setView('list'); });
+    $('btnCard').addEventListener('click', function () { setView('card'); });
+    $('btnReset').addEventListener('click', resetFilters);
+    $('btnCopyNames').addEventListener('click', function () { copyNames('btnCopyNames'); });
+
+    $('quickButtons').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-quick]');
+      if (b) setQuickFilter(b.getAttribute('data-quick'));
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll('#listView th.sortable'), function (th) {
+      th.addEventListener('click', function () { doSort(th.getAttribute('data-sort')); });
+    });
+
+    $('tableBody').addEventListener('click', function (e) {
+      var tr = e.target.closest('tr.item-row');
+      if (!tr) return;
+      tr.classList.toggle('open');
+      var detail = tr.nextElementSibling;
+      if (detail && detail.classList.contains('detail-row')) detail.classList.toggle('open');
+    });
+  }
+
+  function resetFilters() {
+    $('qFull').value = '';
+    $('qType').value = '';
+    $('qJob').value = '';
+    $('qJobAll').checked = false;
+    $('qGender').value = '';
+    $('qReq').value = '';
+    $('qReqMin').checked = false;
+    $('qDrop').value = '';
+    state.quick = '';
+    Array.prototype.forEach.call(document.querySelectorAll('#quickButtons button'), function (b) { b.classList.remove('active'); });
+    runFilter();
+  }
+
+  function setView(mode) {
+    state.view = mode;
+    $('btnList').classList.toggle('active', mode === 'list');
+    $('btnCard').classList.toggle('active', mode === 'card');
+    $('listView').style.display = mode === 'list' ? '' : 'none';
+    $('cardView').style.display = mode === 'card' ? 'grid' : 'none';
+    render();
+  }
+
+  // ---------------- filtering / sorting ----------------
+  function runFilter() {
+    var qFull = $('qFull').value.trim().toLowerCase();
+    var qType = $('qType').value;
+    var qJob = $('qJob').value;
+    var qGender = $('qGender').value;
+    var qReqRaw = $('qReq').value.trim();
+    var qReq = qReqRaw === '' ? null : parseInt(qReqRaw, 10);
+    var qReqMin = $('qReqMin').checked;
+    var qDropRaw = $('qDrop').value.trim();
+    var qDrop = qDropRaw === '' ? null : parseInt(qDropRaw, 10);
+    var quick = state.quick;
+    var qJobAll = $('qJobAll').checked;
+    var ALL_JOBS = 0x3FFFFFF;
+    state.pageSize = parseInt($('pageSize').value, 10) || 50;
+
+    state.filtered = state.items.filter(function (it) {
+      if (qFull && it._search.indexOf(qFull) === -1) return false;
+      if (qType !== '' && String(it.type) !== qType) return false;
+      if (qGender !== '' && it.gender !== qGender) return false;
+      if (qJob !== '') {
+        var j = parseInt(qJob, 10);
+        var m = it.jobMask;
+        // mask 0 = 制限なし扱い, それ以外はビットで判定
+        var allJobs = (m === 0) || ((m & ALL_JOBS) === ALL_JOBS);
+        if (!allJobs && ((m >>> j) & 1) === 0) return false;
+        // 職業を選んだときは、既定では「全職業」のアイテムを除外して
+        // その職業が条件に含まれる（制限付きの）アイテムだけを表示する
+        if (!qJobAll && allJobs) return false;
+      }
+      if (qReq !== null && !isNaN(qReq)) {
+        if (qReqMin ? it.req < qReq : it.req !== qReq) return false;
+      }
+      if (qDrop !== null && !isNaN(qDrop) && it.drop !== qDrop) return false;
+      if (quick) {
+        if (!it.q.length || it.q.indexOf(quick) === -1) return false;
+      }
+      return true;
+    });
+    // 適用中の絞り込みを stats バーに表示するための説明
+    var desc = [];
+    if (qFull) desc.push('キーワード=' + $('qFull').value.trim());
+    if (qType !== '') desc.push('種別=' + typeName(parseInt(qType, 10)));
+    if (qJob !== '') desc.push('職業=' + ((META.jobs || [])[parseInt(qJob, 10)] || qJob) + (qJobAll ? '（全職業含む）' : '（全職業を除く）'));
+    if (qGender !== '') desc.push('性別=' + genderLabel(qGender));
+    if (qReq !== null && !isNaN(qReq)) desc.push('要求Lv' + (qReqMin ? '≥' : '=') + qReq);
+    if (qDrop !== null && !isNaN(qDrop)) desc.push('DropLv=' + qDrop);
+    state.filterDesc = desc;
+    state.page = 1;
+    sortItems();
+    render();
+  }
+
+  function doSort(key) {
+    if (state.sort.key === key) state.sort.asc = !state.sort.asc;
+    else { state.sort.key = key; state.sort.asc = true; }
+    sortItems();
+    state.page = 1;
+    render();
+  }
+
+  function sortItems() {
+    var key = state.sort.key, dir = state.sort.asc ? 1 : -1;
+    state.filtered.sort(function (a, b) {
+      var va, vb;
+      if (key === 'name') { va = a._nameLc; vb = b._nameLc; return va < vb ? -dir : (va > vb ? dir : a.id - b.id); }
+      if (key === 'type') { va = a._type; vb = b._type; return va < vb ? -dir : (va > vb ? dir : a.id - b.id); }
+      va = a[key]; vb = b[key];
+      if (va === vb) return a.id - b.id;
+      return (va < vb ? -1 : 1) * dir;
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#listView th.sortable'), function (th) {
+      th.querySelector('.arrow').textContent = th.getAttribute('data-sort') === key ? (state.sort.asc ? '▲' : '▼') : '';
+    });
+  }
+
+  // ---------------- Nx (base <-> Nx versions) ----------------
+  function lcsDiff(a, b) {
+    var n = a.length, m = b.length, i, j;
+    var dp = [];
+    for (i = 0; i <= n; i++) { dp.push(new Array(m + 1)); for (j = 0; j <= m; j++) dp[i][j] = 0; }
+    for (i = n - 1; i >= 0; i--) {
+      for (j = m - 1; j >= 0; j--) {
+        dp[i][j] = (a[i] === b[j]) ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
+    }
+    var out = [];
+    i = 0; j = 0;
+    while (i < n && j < m) {
+      if (a[i] === b[j]) { out.push({ t: '=', v: a[i] }); i++; j++; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) { out.push({ t: '-', v: a[i] }); i++; }
+      else { out.push({ t: '+', v: b[j] }); j++; }
+    }
+    while (i < n) { out.push({ t: '-', v: a[i] }); i++; }
+    while (j < m) { out.push({ t: '+', v: b[j] }); j++; }
+    return out;
+  }
+
+  function nxDiffHtml(it) {
+    var b = state.byId[it.nxBase];
+    if (!b) return '';
+    var rows = [];
+    // 要求Lv は「要求能力値」セクションの「レベル」行として差分に出る
+    if ((it.drop || 0) !== (b.drop || 0)) {
+      rows.push('<li class="nx-fld"><span class="nx-fname">DropLv</span> <span class="nx-del-t">' + dropLabel(b.drop) + '</span> → <span class="nx-add-t">' + dropLabel(it.drop) + '</span></li>');
+    }
+    if ((it.dropCoef || 0) !== (b.dropCoef || 0)) {
+      rows.push('<li class="nx-fld"><span class="nx-fname">ドロップ係数</span> <span class="nx-del-t">' + (b.dropCoef || 0) + '</span> → <span class="nx-add-t">' + (it.dropCoef || 0) + '</span></li>');
+    }
+    var bm = {}, nm = {}, titles = [];
+    (b.sections || []).forEach(function (s) { bm[s[0]] = s[1] || []; if (titles.indexOf(s[0]) === -1) titles.push(s[0]); });
+    (it.sections || []).forEach(function (s) { nm[s[0]] = s[1] || []; if (titles.indexOf(s[0]) === -1) titles.push(s[0]); });
+    titles.forEach(function (t) {
+      var bl = bm[t] || [], nl = nm[t] || [];
+      if (bl.join('\n') === nl.join('\n')) return;
+      var d = lcsDiff(bl, nl).filter(function (x) { return x.t !== '='; });
+      if (!d.length) return;
+      rows.push('<li class="nx-sec">' + esc(t) + '</li>');
+      d.forEach(function (x) {
+        rows.push('<li class="' + (x.t === '-' ? 'nx-del' : 'nx-add') + '">' + (x.t === '-' ? '− ' : '＋ ') + esc(x.v) + '</li>');
+      });
+    });
+    if (!rows.length) return '<div class="nx-diff"><div class="nx-diff-title">ベースとの差分</div><div class="muted">差分はありません。</div></div>';
+    return '<div class="nx-diff"><div class="nx-diff-title">ベースとの差分</div><ul class="nx-diff-list">' + rows.join('') + '</ul></div>';
+  }
+
+  function nxBoxHtml(it, withDiff) {
+    var parts = [];
+    var actions = [];
+    if (it.nxBase != null && state.byId[it.nxBase]) {
+      var b = state.byId[it.nxBase];
+      parts.push('<div class="nx-line"><span class="nx-label">ベース:</span> <a href="#" class="item-link" data-item="' + b.id + '" data-nx="' + it.id + '">' + esc(b.name) + '</a> <span class="muted">ID ' + b.id + '</span></div>');
+      actions.push('<button type="button" class="btn-compare" data-cmp-base="' + b.id + '" data-cmp-nx="' + it.id + '">ベースと並べて比較</button>');
+    }
+    var nxIds = it.nxIds || [];
+    if (nxIds.length) {
+      var links = nxIds.map(function (id) {
+        var n = state.byId[id];
+        return n ? '<a href="#" class="item-link" data-item="' + n.id + '">' + esc(n.name) + '</a> <span class="muted">ID ' + n.id + '</span>' : '';
+      }).filter(Boolean);
+      if (links.length) parts.push('<div class="nx-line"><span class="nx-label">Nx版:</span> ' + links.join(' ／ ') + '</div>');
+      var firstNx = state.byId[nxIds[0]];
+      if (firstNx) actions.push('<button type="button" class="btn-compare" data-cmp-base="' + it.id + '" data-cmp-nx="' + firstNx.id + '">Nx版と並べて比較</button>');
+    }
+    var diff = (withDiff !== false && it.nxBase != null) ? nxDiffHtml(it) : '';
+    if (!parts.length && !diff) return '';
+    return '<div class="nx-box">' + parts.join('') + (actions.length ? '<div class="nx-actions">' + actions.join('') + '</div>' : '') + diff + '</div>';
+  }
+
+  // ---------------- rendering ----------------
+  // ID の横に並べる補足情報（サイト側で追加したドロップ情報）。
+  // 要求Lv・種別・性別などゲーム内ツールチップにもある項目は通常のセクション／バッジで表示する。
+  function metaLineHtml(it, other, side) {
+    function val(text, changed) {
+      if (!other || !changed) return esc(text);
+      return '<span class="' + (side === 'nx' ? 'cmp-add-t' : 'cmp-del-t') + '">' + esc(text) + '</span>';
+    }
+    var parts = ['<span>ID ' + it.id + '</span>'];
+    var dropDiff = !!other && (it.drop || 0) !== (other.drop || 0);
+    var dcDiff = !!other && (it.dropCoef || 0) !== (other.dropCoef || 0);
+    var cosDiff = !!other && it.costumeId !== other.costumeId;
+    parts.push('<span>DropLv ' + val(dropLabel(it.drop), dropDiff) + '</span>');
+    parts.push('<span>ドロップ係数 ' + val(String(it.dropCoef || 0), dcDiff) + '</span>');
+    if (it.costumeId != null || (other && other.costumeId != null)) {
+      parts.push('<span>コスチュームID ' + val(it.costumeId == null ? '—' : String(it.costumeId), cosDiff) + '</span>');
+    }
+    return parts.join('<span class="meta-sep">・</span>');
+  }
+
+  function sectionHtml(sec) {
+    var title = sec[0], lines = sec[1] || [];
+    var cls = (title === '特殊効果' || title === 'ユニークオプション') ? ' effect' : '';
+    var lis = lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('');
+    return '<div class="detail-sec' + cls + '"><div class="sec-title">' + esc(title) + '</div><ul>' + lis + '</ul></div>';
+  }
+
+  function detailHtml(it, opts) {
+    var head = '<div class="detail-head">' + iconHtml(it.icon, 2) +
+      '<div class="detail-title">' +
+      '<div class="d-name">' + esc(it.name) + nxBadge(it) + '</div>' +
+      '<div class="d-badges">' + genderBadge(it.gender) + '<span class="type-tag">' + esc(it._type) + '</span></div>' +
+      '<div class="d-meta">' + metaLineHtml(it) + '</div>' +
+      '</div></div>';
+    var secs = (it.sections || []).map(sectionHtml).join('');
+    return head + nxBoxHtml(it, true) + '<div class="detail-grid">' + secs + '</div>';
+  }
+
+  function render() {
+    var total = state.filtered.length;
+    var size = state.pageSize;
+    var pages = Math.max(1, Math.ceil(total / size));
+    if (state.page > pages) state.page = pages;
+    var start = (state.page - 1) * size;
+    var pageData = state.filtered.slice(start, start + size);
+
+    var fdesc = (state.filterDesc && state.filterDesc.length)
+      ? '<span class="stats-filter">絞り込み: ' + esc(state.filterDesc.join(' ／ ')) + '</span>'
+      : '';
+    $('itemStats').innerHTML = '表示中: <b>' + total.toLocaleString() + '</b> / 全 <b>' + state.items.length.toLocaleString() + '</b> 件' +
+      '　（' + state.page + ' / ' + pages + ' ページ）' + fdesc;
+
+    if (state.view === 'list') {
+      var html = pageData.map(function (it) {
+        return '<tr class="item-row" data-id="' + it.id + '">' +
+          '<td class="col-id">' + it.id + '</td>' +
+          '<td class="name-cell"><span class="caret">▸</span>' + iconHtml(it.icon, 1) + '<span class="name-text">' + esc(it.name) + '</span>' + nxBadge(it) + '</td>' +
+          '<td class="col-type"><span class="type-tag">' + esc(it._type) + '</span></td>' +
+          '<td class="col-gender">' + genderBadge(it.gender) + '</td>' +
+          '<td class="col-num">' + (it.req || '-') + '</td>' +
+          '<td class="col-num">' + dropLabel(it.drop) + '</td>' +
+          '</tr>' +
+          '<tr class="detail-row" data-detail="' + it.id + '"><td colspan="6"><div class="detail-box">' + detailHtml(it) + '</div></td></tr>';
+      }).join('');
+      $('tableBody').innerHTML = html;
+      $('emptyMessage').hidden = total !== 0;
+    } else {
+      $('cardView').innerHTML = pageData.map(function (it) {
+        var textOnly = (it.sections || []).map(sectionHtml).join('');
+        return '<div class="item-card">' +
+          '<div class="c-head">' + iconHtml(it.icon, 2) +
+          '<div class="c-headtext"><div class="c-title">' + esc(it.name) + nxBadge(it) + '</div>' +
+          '<div class="c-badges">' + genderBadge(it.gender) + '<span class="c-type">' + esc(it._type) + '</span></div></div></div>' +
+          '<div class="c-sub">' + metaLineHtml(it) + '</div>' +
+          nxBoxHtml(it, false) +
+          '<div class="c-sections">' + textOnly + '</div>' +
+          '</div>';
+      }).join('');
+    }
+    renderPager($('pagination'), total, state.page, size, function (p) { state.page = p; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  }
+
+  function renderPager(nav, total, page, size, go) {
+    var pages = Math.max(1, Math.ceil(total / size));
+    if (pages <= 1) { nav.innerHTML = ''; return; }
+    var html = '';
+    html += '<button type="button" data-go="' + (page - 1) + '"' + (page <= 1 ? ' disabled' : '') + '>‹ 前へ</button>';
+    var last = 0;
+    for (var i = 1; i <= pages; i++) {
+      if (i === 1 || i === pages || Math.abs(i - page) <= 2) {
+        if (last && i - last > 1) html += '<span class="dots">…</span>';
+        html += '<button type="button" data-go="' + i + '"' + (i === page ? ' class="active"' : '') + '>' + i + '</button>';
+        last = i;
+      }
+    }
+    html += '<button type="button" data-go="' + (page + 1) + '"' + (page >= pages ? ' disabled' : '') + '>次へ ›</button>';
+    html += '<span class="page-info">' + total.toLocaleString() + ' 件 / ' + pages + ' ページ</span>';
+    nav.innerHTML = html;
+    Array.prototype.forEach.call(nav.querySelectorAll('button[data-go]'), function (b) {
+      b.addEventListener('click', function () {
+        var p = parseInt(b.getAttribute('data-go'), 10);
+        if (p >= 1 && p <= pages && p !== page) go(p);
+      });
+    });
+  }
+
+  // ---------------- Nx comparison (base and Nx side by side) ----------------
+  function diffFlags(aLines, bLines) {
+    // true = the line has no counterpart on the other side
+    var d = lcsDiff(aLines, bLines);
+    var a = [], b = [], ia = 0, ib = 0;
+    d.forEach(function (x) {
+      if (x.t === '=') { a[ia++] = false; b[ib++] = false; }
+      else if (x.t === '-') { a[ia++] = true; }
+      else { b[ib++] = true; }
+    });
+    while (a.length < aLines.length) a.push(true);
+    while (b.length < bLines.length) b.push(true);
+    return { a: a, b: b };
+  }
+
+  function compareColumnHtml(it, other, side, flagsByTitle, titles) {
+    var isNx = side === 'nx';
+    var genderDiff = genderRestriction(it.gender) !== genderRestriction(other.gender);
+    var gbadge = genderBadge(it.gender);
+    if (genderDiff && gbadge) gbadge = '<span class="cmp-gender-diff">' + gbadge + '</span>';
+
+    var html = '<div class="cmp-col ' + (isNx ? 'cmp-nx' : 'cmp-base') + '">' +
+      '<div class="cmp-col-top"><span class="cmp-tag ' + (isNx ? 'cmp-tag-nx' : 'cmp-tag-base') + '">' + (isNx ? 'Nx版' : 'ベース') + '</span></div>' +
+      '<div class="detail-head">' + iconHtml(it.icon, 2) +
+      '<div class="detail-title"><div class="d-name">' + esc(it.name) + '</div>' +
+      '<div class="d-badges">' + gbadge + '<span class="type-tag">' + esc(it._type) + '</span></div>' +
+      '<div class="d-meta">' + metaLineHtml(it, other, side) + '</div></div>' +
+      '</div>';
+
+    var secMap = {};
+    (it.sections || []).forEach(function (s) { secMap[s[0]] = s[1] || []; });
+    html += '<div class="cmp-sections">';
+    titles.forEach(function (t) {
+      var lines = secMap[t];
+      if (lines == null) {
+        html += '<div class="detail-sec cmp-missing"><div class="sec-title">' + esc(t) + '</div><div class="cmp-missing-text">（なし）</div></div>';
+        return;
+      }
+      var flags = (flagsByTitle[t] || {})[side] || [];
+      var cls = (t === '特殊効果' || t === 'ユニークオプション') ? ' effect' : '';
+      var lis = lines.map(function (l, i) {
+        var hl = flags[i] ? (isNx ? ' class="cmp-add-li"' : ' class="cmp-del-li"') : '';
+        return '<li' + hl + '>' + esc(l) + '</li>';
+      }).join('');
+      html += '<div class="detail-sec' + cls + '"><div class="sec-title">' + esc(t) + '</div><ul>' + lis + '</ul></div>';
+    });
+    html += '</div></div>';
+    return html;
+  }
+
+  function compareHtml(base, nx) {
+    var bm = {}, nm = {}, titles = [];
+    (base.sections || []).forEach(function (s) { bm[s[0]] = s[1] || []; if (titles.indexOf(s[0]) === -1) titles.push(s[0]); });
+    (nx.sections || []).forEach(function (s) { nm[s[0]] = s[1] || []; if (titles.indexOf(s[0]) === -1) titles.push(s[0]); });
+    var flagsByTitle = {};
+    var diffSections = [];
+    titles.forEach(function (t) {
+      var bl = bm[t] || [], nl = nm[t] || [];
+      var f = diffFlags(bl, nl);
+      flagsByTitle[t] = { base: f.a, nx: f.b };
+      if (bl.join('\n') !== nl.join('\n')) diffSections.push(t);
+    });
+
+    var summary = [];
+    if ((base.req || 0) !== (nx.req || 0)) summary.push('要求Lv ' + (base.req || 0) + ' → ' + (nx.req || 0));
+    if ((base.drop || 0) !== (nx.drop || 0)) summary.push('DropLv ' + dropLabel(base.drop) + ' → ' + dropLabel(nx.drop));
+    if ((base.dropCoef || 0) !== (nx.dropCoef || 0)) summary.push('ドロップ係数 ' + (base.dropCoef || 0) + ' → ' + (nx.dropCoef || 0));
+    if (base.type !== nx.type) summary.push('種別 ' + base._type + ' → ' + nx._type);
+    var bg = genderRestriction(base.gender), ng = genderRestriction(nx.gender);
+    if (bg !== ng) summary.push('性別 ' + (bg ? genderLabel(bg) : '指定なし') + ' → ' + (ng ? genderLabel(ng) : '指定なし'));
+    diffSections.forEach(function (t) { summary.push(t); });
+
+    var variants = (base.nxIds || []).filter(function (id) { return !!state.byId[id]; });
+    var selector = '';
+    if (variants.length > 1) {
+      selector = '<div class="cmp-variants"><span class="cmp-variants-label">比較するNx版:</span>' + variants.map(function (id) {
+        var n = state.byId[id];
+        return '<button type="button" class="cmp-variant' + (id === nx.id ? ' active' : '') + '" data-cmp-base="' + base.id + '" data-cmp-nx="' + n.id + '">' + esc(n.name) + ' <span class="muted">ID ' + n.id + '</span></button>';
+      }).join('') + '</div>';
+    }
+    // (legend is rendered in the summary bar below)
+    var legend = '<span class="cmp-legend"><span class="cmp-lg cmp-lg-del">ベースだけの内容</span><span class="cmp-lg cmp-lg-add">Nx版だけの内容</span></span>';
+    var sumText = summary.length
+      ? summary.map(function (s) { return esc(s); }).join('<span class="cmp-sep">／</span>')
+      : '差分はありません';
+    var sumHtml = '<div class="cmp-summary"><span class="cmp-sum-main"><span class="cmp-sum-title">差分</span>' + sumText + '</span>' + legend + '</div>';
+
+    return '<div class="cmp-wrap">' +
+      '<div class="cmp-top"><div class="cmp-title">' + esc(base.name) + ' <span class="cmp-vs">vs</span> ' + esc(nx.name) + '</div>' + selector + '</div>' +
+      sumHtml +
+      '<div class="cmp-grid">' +
+      compareColumnHtml(base, nx, 'base', flagsByTitle, titles) +
+      compareColumnHtml(nx, base, 'nx', flagsByTitle, titles) +
+      '</div></div>';
+  }
+
+  // ---------------- item detail modal (single / Nx comparison) ----------------
+  function openCompare(baseId, nxId) {
+    var base = state.byId[baseId], nx = state.byId[nxId];
+    if (!base || !nx) return;
+    var modal = $('itemModal');
+    var body = modal.querySelector('.modal-body');
+    body.innerHTML = compareHtml(base, nx);
+    modal.classList.add('compare');
+    modal.hidden = false;
+    document.body.classList.add('modal-open');
+    body.scrollTop = 0;
+    state.modalId = nxId;
+    state.compare = { baseId: baseId, nxId: nxId };
+  }
+
+  function openItemModal(id, otherNxId) {
+    var it = state.byId[id];
+    if (!it) return;
+    // Nx item -> compare with its base
+    if (it.nxBase != null && state.byId[it.nxBase]) { openCompare(it.nxBase, id); return; }
+    // base item with Nx versions -> compare with the Nx version (prefer the one we came from)
+    if (it.nxIds && it.nxIds.length) {
+      var pick = (otherNxId != null && it.nxIds.indexOf(otherNxId) !== -1) ? otherNxId : it.nxIds[0];
+      if (state.byId[pick]) { openCompare(it.id, pick); return; }
+    }
+    var modal = $('itemModal');
+    var body = modal.querySelector('.modal-body');
+    body.innerHTML = detailHtml(it, { modal: true });
+    modal.classList.remove('compare');
+    modal.hidden = false;
+    document.body.classList.add('modal-open');
+    body.scrollTop = 0;
+    state.modalId = id;
+    state.compare = null;
+  }
+
+  function closeItemModal() {
+    var modal = $('itemModal');
+    if (modal.hidden) return;
+    modal.hidden = true;
+    modal.classList.remove('compare');
+    document.body.classList.remove('modal-open');
+    state.modalId = null;
+    state.compare = null;
+  }
+
+  function bindModalEvents() {
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest) return;
+      var cmp = e.target.closest('button.btn-compare, button[data-cmp-nx]');
+      if (cmp) {
+        e.preventDefault();
+        openCompare(parseInt(cmp.getAttribute('data-cmp-base'), 10), parseInt(cmp.getAttribute('data-cmp-nx'), 10));
+        return;
+      }
+      var a = e.target.closest('a.item-link');
+      if (a) {
+        e.preventDefault();
+        var nxHint = a.getAttribute('data-nx');
+        openItemModal(parseInt(a.getAttribute('data-item'), 10), nxHint ? parseInt(nxHint, 10) : null);
+        return;
+      }
+      var c = e.target.closest('[data-close]');
+      if (c) closeItemModal();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !$('itemModal').hidden) closeItemModal();
+    });
+  }
+
+  // ---------------- clipboard ----------------
+  function copyText(text, btn, doneLabel) {
+    function ok() {
+      if (!btn) return;
+      var old = btn.textContent;
+      btn.textContent = doneLabel || 'コピー完了!';
+      setTimeout(function () { btn.textContent = old; }, 1600);
+    }
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var done = false;
+      try { done = document.execCommand('copy'); } catch (e) { done = false; }
+      document.body.removeChild(ta);
+      if (done) ok(); else alert('コピーに失敗しました。');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(ok).catch(fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  function copyNames(btnId) {
+    var names = state.filtered.map(function (it) { return it.name; }).join('\n');
+    copyText(names, $(btnId), 'コピー完了!');
+  }
+
+  // ---------------- options tab ----------------
+  function bindOpsEvents() {
+    var t;
+    $('opsSearch').addEventListener('input', function () { clearTimeout(t); t = setTimeout(runOpsFilter, 120); });
+    $('btnOpsTable').addEventListener('click', function () { setOpsView('table'); });
+    $('btnOpsName').addEventListener('click', function () { setOpsView('name'); });
+    $('btnOpsCopy').addEventListener('click', function () {
+      copyText(opsState.filtered.map(function (o) { return o.name; }).join('\n'), $('btnOpsCopy'), 'コピー完了!');
+    });
+  }
+
+  function setOpsView(mode) {
+    opsState.view = mode;
+    $('btnOpsTable').classList.toggle('active', mode === 'table');
+    $('btnOpsName').classList.toggle('active', mode === 'name');
+    $('opsTableView').style.display = mode === 'table' ? '' : 'none';
+    $('opsNameListView').hidden = mode !== 'name';
+    renderOps();
+  }
+
+  function runOpsFilter() {
+    var q = $('opsSearch').value.trim().toLowerCase();
+    opsState.filtered = opsState.all.filter(function (o) {
+      return !q || o._search.indexOf(q) !== -1;
+    });
+    opsState.page = 1;
+    renderOps();
+  }
+
+  function renderOps() {
+    var total = opsState.filtered.length;
+    var size = opsState.pageSize;
+    var pages = Math.max(1, Math.ceil(total / size));
+    if (opsState.page > pages) opsState.page = pages;
+    var start = (opsState.page - 1) * size;
+    var pageData = opsState.filtered.slice(start, start + size);
+    $('opsStats').innerHTML = '表示中: <b>' + total.toLocaleString() + '</b> / 全 <b>' + opsState.all.length.toLocaleString() + '</b> 件';
+
+    $('opsBody').innerHTML = pageData.map(function (o) {
+      var tlabel = (o.typeText != null) ? String(o.typeText) : String(o.type);
+      var ttip = 'タイプ ' + o.type + (o.typeRef ? '（テンプレート ' + o.typeRef + '）' : '');
+      var effHtml = o.effect
+        ? esc(o.effect)
+        : '<span class="muted" title="RSCopy 2.4 で効果テキストを生成できません（テンプレート未収録）">—</span>';
+      return '<tr>' +
+        '<td class="col-id">' + o.id + '</td>' +
+        '<td class="name-cell"><strong>' + esc(o.name) + '</strong></td>' +
+        '<td class="ops-effect">' + effHtml + '</td>' +
+        '<td class="col-num" title="' + esc(ttip) + '">' + esc(tlabel) + '</td>' +
+        '<td class="col-num">' + o.code + '</td>' +
+        '<td class="col-num">' + (o.price ? o.price.toLocaleString() : '-') + '</td>' +
+        '</tr>';
+    }).join('');
+
+    $('opsNameListView').textContent = opsState.filtered.map(function (o) { return o.name; }).join('\n');
+    renderPager($('opsPagination'), total, opsState.page, size, function (p) { opsState.page = p; renderOps(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  }
+
+  // ---------------- boot ----------------
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

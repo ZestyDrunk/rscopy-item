@@ -1,0 +1,299 @@
+# -*- coding: utf-8 -*-
+"""Self-check for the RSCopy item data decoder (no pytest required).
+
+Run:  python tests/test_rscopy.py [game_dir]
+"""
+from __future__ import annotations
+
+import os
+import sys
+
+TOOL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOL_DIR)
+
+from rscopy import extract as extract_mod  # noqa: E402
+from rscopy import itemdb, llt, rsentut, smi, textfmt  # noqa: E402
+
+
+def section(items, sid, title):
+    """Return the list of lines of one detail section (or [] when absent)."""
+    for sec in items[sid]["sections"]:
+        if sec[0] == title:
+            return sec[1]
+    return []
+
+
+def main() -> int:
+    game = sys.argv[1] if len(sys.argv) > 1 else r"C:\RSCopy"
+    paths = extract_mod.default_paths(game)
+    failures = []
+
+    def check(name, cond, detail=""):
+        print(("OK   " if cond else "FAIL ") + name + ((" : " + str(detail)) if detail else ""))
+        if not cond:
+            failures.append(name)
+
+    rs = rsentut.load(paths["item"])
+    h = rs.header
+    check("RSENTUT1 magic/version/kind", (h.version, h.kind, h.format_tag) == (1, 3, 870), (h.version, h.kind, h.format_tag))
+    check("RSENTUT1 checksum verified", True)
+    check("text entry count 41018", len(rs.entries) == h.text_count == 41018, len(rs.entries))
+    check("packs", sorted(rs.packs()) == [67, 68, 69, 70, 71, 72, 73, 74, 75, 65536, 65537, 65538], sorted(rs.packs()))
+
+    native = rsentut.build_native_placeholder(rs)
+    check("native size", len(native) == h.native_size == 42481653, len(native))
+    db = itemdb.parse_native(native)
+    check("record slots", db.record_count == 30004 and db.record_size == 1212)
+    real = db.real_items()
+    check("real items 14504", len(real) == 14504, len(real))
+    t = db.tail
+    check("tail tables", (t.prefix_count, t.custom_count, t.template2_count, t.a8_count, t.f8c_count, t.d2_count, t.set_count)
+          == (972, 6421, 186, 506, 235, 179, 37),
+          (t.prefix_count, t.custom_count, t.template2_count, t.a8_count, t.f8c_count, t.d2_count, t.set_count))
+    check("trailer 0xDB0", t.trailer_size == 0xDB0, t.trailer_size)
+
+    J = llt.load(paths["llt"])
+    check("japanese.llt packs", len(J.packs) == 170 and len(J.packs[67]) == 14452 and len(J.packs[22]) == 1053)
+
+    # ---- text formatting helpers ----
+    check("gen template selector resolution",
+          textfmt.format_template_gen("HP回復 [0]ポイント", [0, 0, 0, 0], [(40, 40), (0, 0)]) == "HP回復 40ポイント")
+    check("gen template range resolution",
+          textfmt.format_template_gen("防御力 +[0]", [0, 0, 0, 0], [(20, 21), (0, 0)]) == "防御力 +20~21")
+    check("gen template second pair selector",
+          textfmt.format_template_gen("全状態異常抵抗(％) +[0％]", [1, 0, 0, 0], [(14, 15), (9, 11)]) == "全状態異常抵抗(％) +9~11％")
+    check("direct template omitted parenthetical",
+          textfmt.format_template("中毒攻撃 - 秒間ダメージ [1]([0]秒)", [20, 0, 0, 0, -1, -1, -1, -1]) == "中毒攻撃 - 秒間ダメージ 20")
+    check("direct template omitted time unit",
+          textfmt.format_template("運を [0]だけ [1]秒間上昇させる。", [5, -1, -1, -1, -1, -1, -1, -1]) == "運を 5だけ。")
+    check("direct template value + duration gap",
+          textfmt.format_template("健康 [+0] [1]秒", [4, 1, 0, 0, 0, 0, 0, 0]) == "健康 +4\u30001秒")
+    check("unique template suffix/plus/negative",
+          textfmt.format_template_unique("防御力増加 [0%]", [120, 0, 0, 0, 0, 0, 0, 0], 24) == "防御力増加 120％"
+          and textfmt.format_template_unique("物理致命打確率(％) +[0%]", [25, 0, 0, 0, 0, 0, 0, 0], 34) == "物理致命打確率(％) +25％"
+          and textfmt.format_template_unique("敏捷 +[0]", [-3, 0, 0, 0, 0, 0, 0, 0], 1) == "敏捷 -3")
+    # RSCopy 2.4 FUN_140285c70 parser quirks (verified against the client code)
+    check("unique parser skips non-digits (inc_or_dec1 -> value[1])",
+          textfmt.format_template_unique("範囲攻撃の範囲を [0]M ほど [inc_or_dec1]", [2, 1, 0, 0, 0, 0, 0, 0], 945)
+          == "範囲攻撃の範囲を 2M ほど 1")
+    check("unique parser aborts on digit-less placeholder",
+          textfmt.format_template_unique("クリティカルが発動しない(対象属性 [damage_type])", [0, 0, 0, 0, 0, 0, 0, 0], 942) is None)
+    check("unique parser decimal syntax keeps only % suffix",
+          textfmt.format_template_unique("増加 [0.1%]、魔法 [1.1%]", [30, 80, 0, 0, 0, 0, 0, 0], 342) == "増加 30％、魔法 80％")
+    check("unique parser reads trailing digit of named placeholder",
+          textfmt.format_template_unique("ドロップレベル [drop_level0]の…成功確率 [1]％", [15, 25, 0, 0, 0, 0, 0, 0], 129)
+          == "ドロップレベル 15の…成功確率 25％")
+    check("unique effect code remap table",
+          extract_mod.resolve_unique_template(24) == 351
+          and extract_mod.resolve_unique_template(34) == 70
+          and extract_mod.resolve_unique_template(36) == 36   # 0x24 bypasses the table
+          and extract_mod.resolve_unique_template(30) == 30   # -1 -> raw template id
+          and extract_mod.resolve_unique_template(104) == 109
+          and extract_mod.resolve_unique_template(400) == 400)
+
+    # ---- prefix (option) formatter: RSCopy 2.4 FUN_1402852b0 / FUN_140286480 ----
+    pf = textfmt.format_template_prefix
+    check("prefix template selection (remap -> pack22, -1/36/37 -> pack23, >=0x16f -> pack22)",
+          extract_mod.resolve_prefix_template(0) == (22, 63)
+          and extract_mod.resolve_prefix_template(7) == (23, 7)
+          and extract_mod.resolve_prefix_template(25) == (22, 0)
+          and extract_mod.resolve_prefix_template(36) == (23, 36)   # bypass remap 1043
+          and extract_mod.resolve_prefix_template(37) == (23, 37)
+          and extract_mod.resolve_prefix_template(103) == (22, 1074)
+          and extract_mod.resolve_prefix_template(467) == (22, 467)
+          and extract_mod.resolve_prefix_template(1075) == (22, 1075)
+          and extract_mod.resolve_prefix_template(1077) == (22, 1077))
+    check("prefix range: simple pair",
+          pf("力 +[0]", [(1, 1), (0, 0)], 0, (0, 0), (1, 0), code=0) == "力 +1~1")
+    check("prefix range: plus flag and two pairs",
+          pf("力 [+1]/レベル [0]", [(8, 12), (1, 2)], 0, (0, 0), (12, 2), code=14) == "力 +1~+2/レベル 8~12")
+    check("prefix range: two tildes like the client",
+          pf("火ダメージ [0]~[1]", [(2, 3), (3, 4)], 0, (0, 0), (3, 4), code=44) == "火ダメージ 2~3~3~4")
+    check("prefix range: percent suffix is full-width",
+          pf("物理命中率 +[0%]", [(2, 3), (0, 0)], 0, (0, 0), (3, 0), code=31) == "物理命中率 +2~3％"
+          and pf("ブロック率 [+0]％", [(3, 5), (0, 0)], 0, (0, 0), (5, 0), code=33) == "ブロック率 +3~+5％")
+    check("prefix range: scalar [2] and base offsets (+50 for code 0x2a)",
+          pf("[2]秒間 [0]", [(1, 1), (0, 0)], 7, (0, 0), (1, 0), code=47) == "7秒間 1~1"
+          and pf("力 +[0]", [(1, 1), (0, 0)], 0, (10, 0), (1, 0), code=0x2A) == "力 +61~61")
+    check("prefix parser skips non-digits like the unique parser",
+          pf("[has_1]x[0]", [(1, 2), (3, 4)], 0, (0, 0), (2, 4), code=0) == "3~4x1~2")
+    check("prefix parser aborts on index > 2 / missing digits",
+          pf("[3]", [(1, 1), (0, 0)], 0, (0, 0), (0, 0), code=0) is None
+          and pf("[abc]", [(1, 1), (0, 0)], 0, (0, 0), (0, 0), code=0) is None
+          and pf(None, [(1, 1), (0, 0)], 0, (0, 0), (0, 0), code=0) is None)
+    stats = ("力", "敏捷", "健康", "知識", "知恵", "カリスマ", "運")
+    # single mode (item tooltip): types 0x433/0x434 render the first placeholder as a stat name;
+    # 0x433 overrides placeholder [1] with pair 1's minimum
+    check("prefix single mode: 0x433 stat name and pair1 override",
+          pf("[0] ステータスを [1]ほど増加させる。", [(0, 6), (700, 800)], 0, (0, 500), (3, 9),
+             code=0x433, range_mode=False, stat_names=stats) == "知識 ステータスを 700ほど増加させる。")
+
+    # ---- icon bank ----
+    if os.path.exists(paths["icon_smi"]):
+        sm = smi.load(paths["icon_smi"])
+        w0, h0, _, _ = sm.image_rect(0)
+        check("iconItem.smi count/size", sm.count == 5300 and w0 == 34 and h0 == 34, (sm.count, w0, h0))
+        im0 = sm.image(0)
+        check("iconItem.smi RGBA pixels", len(im0.pixels) == 34 * 34 * 4 and any(im0.pixels[3::4]))
+
+    res = extract_mod.extract(paths["item"], paths["llt"], paths["catalog"], game)
+    check("extract warnings", not res.warnings, res.warnings)
+    items = {it["id"]: it for it in res.items}
+    check("items count", len(items) == 14504)
+    check("item 0 name", items[0]["name"] == "ゴールド", items[0]["name"])
+    check("item 1 name", items[1]["name"] == "スモールヒールポーション", items[1]["name"])
+    check("item 6406 name", items[6406]["name"] == "グレートサムライ[N]", items[6406]["name"])
+    check("item 14452 name (catalog only)", items[14452]["name"] == "ブロンズ経験値スクロール", items[14452]["name"])
+
+    # description is no longer exported
+    check("no description field", all("desc" not in it for it in res.items))
+    check("no 説明 section", all(sec[0] != "説明" for it in res.items for sec in it["sections"]))
+
+    # GenerateData selectors resolved through m_aValue pairs (0 is not literal zero)
+    check("item 1 special effect", section(items, 1, "特殊効果") == ["HP回復 40ポイント"], section(items, 1, "特殊効果"))
+    check("item 128 defense", "防御力 +2" in section(items, 128, "基本情報"), section(items, 128, "基本情報"))
+    check("item 360 defense range", "防御力 +20~21" in section(items, 360, "基本情報"), section(items, 360, "基本情報"))
+    check("item 6448 generate data",
+          section(items, 6448, "特殊効果") == ["すべてのステータス 20増加", "2000レベル未満キャラクターの狩り経験値獲得量の増加 10%"],
+          section(items, 6448, "特殊効果"))
+
+    # 12-slot unique array at +794 (2.4 layout, int32 values) + RSCopy remap table
+    check("item 360 unique options (remapped)",
+          section(items, 360, "ユニークオプション") == ["防御力 +10", "最大HP増加 10％", "異常系抵抗(％) +75％", "敏捷 -3"],
+          section(items, 360, "ユニークオプション"))
+    check("item 10702 unique options (remapped)",
+          section(items, 10702, "ユニークオプション") == [
+              "物理攻撃力増加 300％", "攻撃速度増加 20％", "敵物理致命打抵抗 (％) 減少 15％",
+              "物理致命打確率(％) +20％", "物理ダブルクリティカルダメージ増加 3％", "物理命中率 +12％",
+              "大地属性追加ダメージ +2000"],
+          section(items, 10702, "ユニークオプション"))
+    check("item 10101 ドワーフの産物 unique options",
+          section(items, 10101, "ユニークオプション") == [
+              "防御力増加 120％", "物理致命打確率(％) +25％", "敵物理致命打抵抗 (％) 減少 5％",
+              "物理致命打ダメージ増加20％", "運 +1/レベル 4", "CPを最大に維持 30秒"],
+          section(items, 10101, "ユニークオプション"))
+    check("item 280 必勝バンダナ unique options",
+          section(items, 280, "ユニークオプション") == [
+              "防御力 +1", "防御力増加 5％", "集中力 +20", "CPを最大に維持 2秒", "全スキルレベル +1"],
+          section(items, 280, "ユニークオプション"))
+    check("item 7431 ブルーベルベット[Nx][R] unique options",
+          section(items, 7431, "ユニークオプション") == [
+              "運 +140", "状態異常の中和 340％", "水属性攻撃力増加 37％", "力 +1/レベル 6",
+              "知識 +1/レベル 2", "物理攻撃力増加 25％"],
+          section(items, 7431, "ユニークオプション"))
+    # RSCopy 2.4 quirks on newer templates (no official-JP ad-hoc rewriting)
+    check("item 12824 孤独な名誉: [damage_type] line omitted by client",
+          section(items, 12824, "ユニークオプション") == ["物理強打確率(％) +30％", "最大HP増加 40％", "大地属性抵抗(％) +30％"],
+          section(items, 12824, "ユニークオプション"))
+    check("item 12834 封印された禁忌: RSCopy atoi-like parsing",
+          section(items, 12834, "ユニークオプション") == [
+              "範囲攻撃の範囲を 2M ほど 1",
+              "限界突破称号の物理ダメージ制限超過量適用(％) 増加 30％、魔法ダメージ制限超過量適用(％) 増加 80％",
+              "攻撃速度増加 30％", "最大HP増加 20％"],
+          section(items, 12834, "ユニークオプション"))
+    check("item 12836 オーバーフロー: RSCopy atoi-like parsing",
+          section(items, 12836, "ユニークオプション") == ["範囲攻撃の範囲を 1M ほど 0", "物理攻撃力増加 70％", "魔法攻撃力増加 50％", "移動速度増加 20％"],
+          section(items, 12836, "ユニークオプション"))
+    check("item 12826 ワイズチョイス: RSCopy LLT id=366 text kept",
+          "封印されし力を解放" in section(items, 12826, "ユニークオプション"),
+          section(items, 12826, "ユニークオプション"))
+    check("no unresolved bracket placeholders in unique options",
+          all("[" not in l and "]" not in l for it in res.items for l in section(items, it["id"], "ユニークオプション")))
+
+    # mini-pet feed classification
+    check("feed 128 自然型", "ミニペットエサ分類: 自然型" in section(items, 128, "基本情報"))
+    check("feed 10702 精霊型", "ミニペットエサ分類: 精霊型" in section(items, 10702, "基本情報"))
+    check("feed 103 神霊型", "ミニペットエサ分類: 神霊型" in section(items, 103, "基本情報"))
+    check("feed 3262 精霊型 (special)", "ミニペットエサ分類: 精霊型" in section(items, 3262, "基本情報"), section(items, 3262, "基本情報"))
+    check("feed 3263 自然型 (special)", "ミニペットエサ分類: 自然型" in section(items, 3263, "基本情報"))
+    check("feed 3264 神霊型 (special)", "ミニペットエサ分類: 神霊型" in section(items, 3264, "基本情報"))
+    check("feed not shown for potions", all("ミニペットエサ分類" not in l for l in section(items, 1, "基本情報")))
+
+    # gender / job mask (only explicit male-only / female-only restrictions are shown)
+    check("gender shared -> no 性別 line", items[128]["gender"] == "shared"
+          and section(items, 128, "着用・使用可能な職業") == ["職業: 全職業"],
+          section(items, 128, "着用・使用可能な職業"))
+    check("gender male only", items[103]["gender"] == "male"
+          and section(items, 103, "着用・使用可能な職業") == ["職業: 全職業", "性別: 男性専用"],
+          section(items, 103, "着用・使用可能な職業"))
+    check("gender female only", items[85]["gender"] == "female"
+          and section(items, 85, "着用・使用可能な職業") == ["職業: 全職業", "性別: 女性専用"],
+          section(items, 85, "着用・使用可能な職業"))
+    check("gender unspecified -> no section", items[4089]["gender"] == "none"
+          and section(items, 4089, "着用・使用可能な職業") == [],
+          section(items, 4089, "着用・使用可能な職業"))
+    check("costume forced shared -> only jobs", items[6448]["gender"] == "shared" and items[6448]["type"] == 59
+          and section(items, 6448, "着用・使用可能な職業") == ["職業: 剣士"],
+          section(items, 6448, "着用・使用可能な職業"))
+    check("no 共用/指定なし gender lines anywhere",
+          all(not (l.startswith("性別: 共用") or l.startswith("性別: 指定なし"))
+              for it in res.items for sec in it["sections"] for l in sec[1]))
+    check("gender counts", sum(1 for it in res.items if it["gender"] == "male") == 160
+          and sum(1 for it in res.items if it["gender"] == "female") == 182
+          and sum(1 for it in res.items if it["gender"] == "none") == 4)
+    check("job mask normalized (all 26 jobs)", items[360]["jobMask"] == 0x3FFFFFF, hex(items[360]["jobMask"]))
+    check("job mask restricted", items[10702]["jobMask"] == 0x4040, hex(items[10702]["jobMask"]))
+
+    # drop level / drop coefficient (+438) / costume id are item fields shown next to the ID
+    check("item 360 drop coefficient", items[360]["dropCoef"] == 320 and items[360]["drop"] == 175, items[360].get("dropCoef"))
+    check("item 10702 drop coefficient", items[10702]["dropCoef"] == 20, items[10702].get("dropCoef"))
+    check("item 1 drop coefficient default", items[1]["dropCoef"] == 1000, items[1].get("dropCoef"))
+    check("item 6406 costume id", items[6406]["costumeId"] == 0 and items[1]["costumeId"] is None, items[6406].get("costumeId"))
+    check("no ドロップ情報 section (moved next to ID)", all(sec[0] != "ドロップ情報" for it in res.items for sec in it["sections"]))
+
+    # required level is a normal line in the 要求能力値 section (like the in-game tooltip)
+    check("item 360 require level line", section(items, 360, "要求能力値") == ["レベル: 232", "力: 180"], section(items, 360, "要求能力値"))
+    check("item 280 require level only", section(items, 280, "要求能力値") == ["レベル: 90"], section(items, 280, "要求能力値"))
+    check("item 14200 コモンソード", items[14200]["name"] == "コモンソード" and items[14200]["req"] == 1250
+          and "レベル: 1250" in section(items, 14200, "要求能力値"),
+          (items[14200]["name"], items[14200]["req"], section(items, 14200, "要求能力値")))
+
+    # Nx links & data (Nx = standalone records with changed stats)
+    check("item 280 Nx link", items[280].get("nxIds") == [4911], items[280].get("nxIds"))
+    check("item 4911 Nx base", items[4911].get("nxBase") == 280 and items[4911]["req"] == 180)
+    check("item 4911 Nx unique values",
+          section(items, 4911, "ユニークオプション") == [
+              "防御力 +3", "防御力増加 10％", "集中力 +20", "CPを最大に維持 6秒", "全スキルレベル +2"]
+          and items[4911]["dropCoef"] == 110 and section(items, 4911, "要求能力値") == ["レベル: 180"],
+          (section(items, 4911, "ユニークオプション"), items[4911].get("dropCoef"), section(items, 4911, "要求能力値")))
+    check("item 10703 Nx base", items[10703].get("nxBase") == 10702)
+    check("item 14006 [Nx][NT] base", items[14006].get("nxBase") == 12502, items[14006].get("nxBase"))
+    nx_total = sum(1 for it in res.items if "[Nx]" in it["name"])
+    nx_linked = sum(1 for it in res.items if "[Nx]" in it["name"] and it.get("nxBase") is not None)
+    check("Nx items linked", nx_total == 1917 and nx_linked == 1909, (nx_total, nx_linked))
+    check("icons metadata", items[1].get("shape") == 0 and items[360].get("shape") == 400)
+
+    pre = {p["id"]: p for p in res.prefixes}
+    check("prefix 0 [力Lv1] (pack22 #63, range)", pre[0]["name"] == "[力Lv1]" and pre[0]["effect"] == "力 +1~1"
+          and pre[0]["type"] == 0 and pre[0]["typeRef"] == "22:63", pre[0])
+    check("prefix 70 [力固定] (no remap -> pack23 #7)", pre[70]["effect"] == "力固定 35~120"
+          and pre[70]["typeRef"] == "23:7", pre[70])
+    check("prefix 77 [力比率上昇Lv1]", pre[77]["effect"] == "力 +1~+2/レベル 8~12", pre[77])
+    check("prefix 101 [最低攻撃Lv1] (remap 22 -> 721)", pre[101]["effect"] == "武器最小攻撃力 +1~1", pre[101])
+    check("prefix 202 [火属性攻撃Lv1] (pack23 #44 range = two tildes)",
+          pre[202]["effect"] == "火ダメージ 2~3~3~4", pre[202])
+    check("prefix 185 [絶対命中] (literal 100％)", pre[185]["effect"] == "命中率 100％", pre[185])
+    check("prefix 374 [剣士] (type 0x67 job skill)",
+          pre[374]["effect"] == "剣士 スキルレベル +1~1", pre[374])
+    check("prefix 958 [新兵] (type 0x67 job 25)",
+          pre[958]["effect"] == "キャノニア スキルレベル +1~1", pre[958])
+    check("prefix 961 [ケルベロス] (type 1075 pack22 #1075, base +500)",
+          pre[961]["effect"] == "0~6 ステータスを 500~500ほど増加させる。", pre[961])
+    check("prefix 968 [神々しい太陽] (type 1076, scalar [2])",
+          pre[968]["effect"] == "0~6 ステータスを 4~4レベル当たり、3ほど増加させる。", pre[968])
+    check("prefix 196 [薬回復Lv1] (type 1077 template missing -> no effect)",
+          pre[196]["effect"] == "" and pre[196]["typeRef"] == "22:1077", pre[196])
+    check("prefix effects: 967 non-empty, 5 empty, no unresolved brackets",
+          sum(1 for p in res.prefixes if p["effect"]) == 967
+          and [p["id"] for p in res.prefixes if not p["effect"]] == [196, 197, 198, 522, 603]
+          and all("[" not in p["effect"] and "]" not in p["effect"] for p in res.prefixes),
+          (sum(1 for p in res.prefixes if p["effect"]), [p["id"] for p in res.prefixes if not p["effect"]]))
+    check("meta version", res.meta["client_version"] == "0.0542" and res.meta["patch"] == "70", res.meta["display_version"])
+    check("meta genders (restrictions only)", [g[0] for g in res.meta["genders"]] == ["male", "female"], res.meta["genders"])
+
+    print("\n%s" % ("ALL OK" if not failures else "FAILED: " + ", ".join(failures)))
+    return 0 if not failures else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
