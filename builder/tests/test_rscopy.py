@@ -353,6 +353,32 @@ def main() -> int:
     check("meta version", res.meta["client_version"] == "0.0542" and res.meta["patch"] == "70", res.meta["display_version"])
     check("meta genders (restrictions only)", [g[0] for g in res.meta["genders"]] == ["male", "female"], res.meta["genders"])
 
+    # quick filter presets: level bands + BFU + Nx
+    qf = res.meta.get("quickFilters") or []
+    check("quick filter buttons",
+          [f["id"] for f in qf] == ["lv775", "bfu", "lv800", "lv900", "lv1000", "lv1100", "lv1250", "lv1500", "lv1750", "nx"],
+          qf)
+
+    def qcount(qid):
+        return sum(1 for it in res.items if qid in (it.get("q") or []))
+
+    check("quick filter counts",
+          (qcount("bfu"), qcount("nx"), qcount("lv775"), qcount("lv800"), qcount("lv900"), qcount("lv1000"),
+           qcount("lv1100"), qcount("lv1250"), qcount("lv1500"), qcount("lv1750"))
+          == (17, 1917, 276, 366, 125, 428, 144, 251, 91, 68),
+          (qcount("bfu"), qcount("nx"), qcount("lv775"), qcount("lv800"), qcount("lv900"), qcount("lv1000"),
+           qcount("lv1100"), qcount("lv1250"), qcount("lv1500"), qcount("lv1750")))
+    bfu_ids = sorted(it["id"] for it in res.items if "bfu" in (it.get("q") or []))
+    check("BFU quick filter = 17 BFU base items (8285..8301)",
+          bfu_ids == list(range(8285, 8302)), bfu_ids)
+    check("775UMU is not BFU",
+          "lv775" in items[9122].get("q", []) and "bfu" not in items[9122].get("q", []) and items[9122]["name"] == "巨神の甲冑",
+          items[9122].get("q"))
+    check("BFU [E] / relic not in BFU quick filter",
+          "bfu" not in items[8342].get("q", []) and "bfu" not in items[8775].get("q", [])
+          and "lv800" in items[8342].get("q", []),
+          (items[8342].get("q"), items[8775].get("q")))
+
     print("\n%s" % ("ALL OK" if not failures else "FAILED: " + ", ".join(failures)))
     return 0 if not failures else 1
 

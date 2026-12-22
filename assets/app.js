@@ -204,7 +204,8 @@
     }
     if (note) note.hidden = true;
     wrap.innerHTML = defs.map(function (f) {
-      return '<button type="button" data-quick="' + esc(f.id) + '">' + esc(f.label) + '</button>';
+      return '<button type="button" data-quick="' + esc(f.id) + '"' +
+        (f.title ? ' title="' + esc(f.title) + '"' : '') + '>' + esc(f.label) + '</button>';
     }).join('');
   }
 
@@ -317,6 +318,10 @@
     if (qGender !== '') desc.push('性別=' + genderLabel(qGender));
     if (qReq !== null && !isNaN(qReq)) desc.push('要求Lv' + (qReqMin ? '≥' : '=') + qReq);
     if (qDrop !== null && !isNaN(qDrop)) desc.push('DropLv=' + qDrop);
+    if (quick) {
+      var qf = (META.quickFilters || []).filter(function (f) { return f.id === quick; })[0];
+      desc.push('クイック=' + (qf ? qf.label : quick));
+    }
     state.filterDesc = desc;
     state.page = 1;
     sortItems();

@@ -34,6 +34,24 @@ GENDER_LABELS = {"shared": "共用", "male": "男性専用", "female": "女性�
 GENDER_RESTRICTED = ("male", "female")   # 明示的な性別制限がある値のみ表示・絞り込み対象にする
 GENDERS = [["male", "男性専用"], ["female", "女性専用"]]
 DROP_COEF_OFF = 438   # CBasicItemData::m_wCorrectDropChance (2.4 tail layout)
+# Quick filter presets (single-select buttons).  Level bands are exact required levels.
+QUICK_LEVEL_BANDS = (775, 800, 900, 1000, 1100, 1250, 1500, 1750)
+# Raw record +0x206 (u16): bit3 (0x0008) marks Black Fire Unique / relic items.
+# Requiring reqLv == 775 keeps exactly the 17 BFU base items (relics are req 800).
+BFU_FLAG_OFF = 0x206
+BFU_FLAG_BIT = 0x0008
+QUICK_FILTERS = [
+    {"id": "lv775", "label": "775", "title": "要求Lv 775"},
+    {"id": "bfu", "label": "BFU", "title": "ブラックファイヤーユニーク（要求Lv 775・BFU 本体）"},
+    {"id": "lv800", "label": "800", "title": "要求Lv 800"},
+    {"id": "lv900", "label": "900", "title": "要求Lv 900"},
+    {"id": "lv1000", "label": "1000", "title": "要求Lv 1000"},
+    {"id": "lv1100", "label": "1100", "title": "要求Lv 1100"},
+    {"id": "lv1250", "label": "1250", "title": "要求Lv 1250"},
+    {"id": "lv1500", "label": "1500", "title": "要求Lv 1500"},
+    {"id": "lv1750", "label": "1750", "title": "要求Lv 1750"},
+    {"id": "nx", "label": "Nx", "title": "[Nx] 版アイテム"},
+]
 
 # RSCopy 2.4 unique-option effect-code -> template-id remap table
 # (client FUN_140285c70, table DAT_14061b730; index = effect code 0..366).
@@ -587,11 +605,19 @@ def extract(
         tname = loc.type_name(kind)
         name = loc.item_name(serial)
         mask = normalize_job_mask(_u32(rec.raw, 466))
+        req = _u16(rec.raw, 120)
+        q: List[str] = []
+        if req in QUICK_LEVEL_BANDS:
+            q.append("lv%d" % req)
+        if "[Nx]" in name:
+            q.append("nx")
+        if req == 775 and (_u16(rec.raw, BFU_FLAG_OFF) & BFU_FLAG_BIT):
+            q.append("bfu")
         item: Dict[str, object] = {
             "id": serial,
             "name": name,
             "type": kind,
-            "req": _u16(rec.raw, 120),
+            "req": req,
             "drop": _u16(rec.raw, 148),
             "dropCoef": _u16(rec.raw, DROP_COEF_OFF),
             "costumeId": (_u16(rec.raw, 650) if kind == COSTUME_KIND else None),
@@ -599,6 +625,7 @@ def extract(
             "gender": gender_code(rec.raw, kind),
             "shape": _u16(rec.raw, 138),
             "sections": _build_item_sections(rec, loc),
+            "q": q,
         }
         items.append(item)
         if progress and (n % 1500 == 0):
@@ -675,7 +702,7 @@ def extract(
         "types": type_names,
         "typeGroups": groups,
         "genders": GENDERS,
-        "quickFilters": [],
+        "quickFilters": QUICK_FILTERS,
     }
     step("完了", 1.0)
     return ExtractResult(meta=meta, items=items, prefixes=prefixes, warnings=warnings)
