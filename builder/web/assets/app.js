@@ -51,6 +51,14 @@
     return it.isNx ? '<span class="nxbadge" title="Nx版アイテム（ベースとは別レコード）">Nx</span>' : '';
   }
 
+  function relicBadge(it) {
+    return it.relic ? '<span class="relicbadge" title="BFU 遺物（要求Lv800）">遺物</span>' : '';
+  }
+
+  function badgesHtml(it) {
+    return relicBadge(it) + nxBadge(it);
+  }
+
   // ---------------- item icons (sprite sheet from iconItem.smi) ----------------
   function iconHtml(shape, scale) {
     scale = scale || 1;
@@ -73,7 +81,7 @@
     items: [], byId: {}, filtered: [],
     page: 1, pageSize: 50, view: 'list', tab: 'item',
     sort: { key: 'id', asc: true },
-    quick: '', modalId: null, compare: null, filterDesc: []
+    quick: '', modalId: null, compare: null, bfuCompare: null, filterDesc: []
   };
   var opsState = { all: [], filtered: [], page: 1, pageSize: 50, view: 'table' };
   var suppressSync = false;
@@ -136,7 +144,8 @@
       if (opsState.view !== 'table') add('ov', opsState.view);
       if (opsState.page > 1) add('op', opsState.page);
     }
-    if (state.compare) add('cmp', state.compare.baseId + '-' + state.compare.nxId);
+    if (state.bfuCompare != null) add('bfu', state.bfuCompare);
+    else if (state.compare) add('cmp', state.compare.baseId + '-' + state.compare.nxId);
     else if (state.modalId != null) add('item', state.modalId);
     return parts.join('&');
   }
@@ -213,12 +222,13 @@
     var page = /^\d+$/.test(p.p || '') ? parseInt(p.p, 10) : 1;
     var opsPage = /^\d+$/.test(p.op || '') ? parseInt(p.op, 10) : 1;
     var item = /^\d+$/.test(p.item || '') ? parseInt(p.item, 10) : null;
+    var bfu = /^\d+$/.test(p.bfu || '') ? parseInt(p.bfu, 10) : null;
     var cmp = null;
     if (p.cmp && /^\d+-\d+$/.test(p.cmp)) {
       var ab = p.cmp.split('-');
       cmp = [parseInt(ab[0], 10), parseInt(ab[1], 10)];
     }
-    return { page: page, opsPage: opsPage, item: item, cmp: cmp };
+    return { page: page, opsPage: opsPage, item: item, cmp: cmp, bfu: bfu };
   }
 
   // ---------------- init ----------------
@@ -265,6 +275,8 @@
         gender: g, icon: (raw.shape == null ? -1 : raw.shape),
         nxBase: (raw.nxBase == null ? null : raw.nxBase), nxIds: raw.nxIds || [],
         isNx: raw.nxBase != null || String(raw.name || '').indexOf('[Nx]') !== -1,
+        relic: !!raw.relic,
+        bfuVariants: (raw.bfuVariants && raw.bfuVariants.length ? raw.bfuVariants : null),
         q: raw.q || [],
         _type: tn,
         _search: textParts.join(' ').toLowerCase(),
@@ -300,7 +312,8 @@
     if (initState.opsPage > 1) { opsState.page = initState.opsPage; renderOps(); }
     suppressSync = false;
     writeUrlState();
-    if (initState.cmp) openCompare(initState.cmp[0], initState.cmp[1]);
+    if (initState.bfu != null) openBfuCompare(initState.bfu);
+    else if (initState.cmp) openCompare(initState.cmp[0], initState.cmp[1]);
     else if (initState.item != null) openItemModal(initState.item);
     writeUrlState();
   }
@@ -594,6 +607,31 @@
     return '<div class="nx-box">' + parts.join('') + (actions.length ? '<div class="nx-actions">' + actions.join('') + '</div>' : '') + diff + '</div>';
   }
 
+  // BFU family box: normal / [遺物] / [遺物][Nx] (51 records, 17 groups of 3)
+  function bfuBoxHtml(it) {
+    var ids = it.bfuVariants || [];
+    if (!ids.length) return '';
+    var labels = ['ノーマル', '遺物', '遺物Nx'];
+    var links = [];
+    ids.forEach(function (id, idx) {
+      var n = state.byId[id];
+      if (!n) return;
+      if (n.id === it.id) {
+        links.push('<span class="bfu-current">' + esc(n.name) + '</span> <span class="muted">（' + labels[idx] + '・表示中）</span>');
+      } else {
+        links.push('<a href="#" class="item-link" data-item="' + n.id + '">' + esc(n.name) + '</a> <span class="muted">（' + labels[idx] + '）</span>');
+      }
+    });
+    if (!links.length) return '';
+    return '<div class="nx-box bfu-box"><div class="nx-line"><span class="nx-label">BFU 3種:</span> ' + links.join(' ／ ') + '</div>' +
+      '<div class="nx-actions"><button type="button" class="btn-compare" data-bfu3="' + ids[0] + '">ノーマル・遺物・Nxを並べて比較</button></div></div>';
+  }
+
+  function familyBoxHtml(it, withDiff) {
+    if (it.bfuVariants && it.bfuVariants.length) return bfuBoxHtml(it);
+    return nxBoxHtml(it, withDiff);
+  }
+
   // ---------------- rendering ----------------
   // ID の横に並べる補足情報（サイト側で追加したドロップ情報）。
   // 要求Lv・種別・性別などゲーム内ツールチップにもある項目は通常のセクション／バッジで表示する。
@@ -624,12 +662,12 @@
   function detailHtml(it, opts) {
     var head = '<div class="detail-head">' + iconHtml(it.icon, 2) +
       '<div class="detail-title">' +
-      '<div class="d-name">' + esc(it.name) + nxBadge(it) + '</div>' +
+      '<div class="d-name">' + esc(it.name) + badgesHtml(it) + '</div>' +
       '<div class="d-badges">' + genderBadge(it.gender) + '<span class="type-tag">' + esc(it._type) + '</span></div>' +
       '<div class="d-meta">' + metaLineHtml(it) + '</div>' +
       '</div></div>';
     var secs = (it.sections || []).map(sectionHtml).join('');
-    return head + nxBoxHtml(it, true) + '<div class="detail-grid">' + secs + '</div>';
+    return head + familyBoxHtml(it, true) + '<div class="detail-grid">' + secs + '</div>';
   }
 
   function updateQuickHint() {
@@ -663,7 +701,7 @@
       var html = pageData.map(function (it) {
         return '<tr class="item-row" data-id="' + it.id + '">' +
           '<td class="col-id">' + it.id + '</td>' +
-          '<td class="name-cell"><span class="caret">▸</span>' + iconHtml(it.icon, 1) + '<span class="name-text">' + esc(it.name) + '</span>' + nxBadge(it) + '</td>' +
+          '<td class="name-cell"><span class="caret">▸</span>' + iconHtml(it.icon, 1) + '<span class="name-text">' + esc(it.name) + '</span>' + badgesHtml(it) + '</td>' +
           '<td class="col-type"><span class="type-tag">' + esc(it._type) + '</span></td>' +
           '<td class="col-gender">' + genderBadge(it.gender) + '</td>' +
           '<td class="col-num">' + (it.req || '-') + '</td>' +
@@ -678,10 +716,10 @@
         var textOnly = (it.sections || []).map(sectionHtml).join('');
         return '<div class="item-card">' +
           '<div class="c-head">' + iconHtml(it.icon, 2) +
-          '<div class="c-headtext"><div class="c-title">' + esc(it.name) + nxBadge(it) + '</div>' +
+          '<div class="c-headtext"><div class="c-title">' + esc(it.name) + badgesHtml(it) + '</div>' +
           '<div class="c-badges">' + genderBadge(it.gender) + '<span class="c-type">' + esc(it._type) + '</span></div></div></div>' +
           '<div class="c-sub">' + metaLineHtml(it) + '</div>' +
-          nxBoxHtml(it, false) +
+          familyBoxHtml(it, false) +
           '<div class="c-sections">' + textOnly + '</div>' +
           '</div>';
       }).join('');
@@ -809,25 +847,141 @@
       '</div></div>';
   }
 
-  // ---------------- item detail modal (single / Nx comparison) ----------------
+  // ---------------- BFU 3-variant comparison (normal / relic / relic Nx) ----------------
+  var CMP3_COLS = [
+    { key: 'normal', label: 'ノーマル', col: 'cmp-normal', tag: 'cmp-tag-base', hl: 'cmp-del-li' },
+    { key: 'relic', label: '遺物', col: 'cmp-relic', tag: 'cmp-tag-relic', hl: 'cmp-mid-li' },
+    { key: 'nx', label: '遺物Nx', col: 'cmp-nx', tag: 'cmp-tag-nx', hl: 'cmp-add-li' }
+  ];
+
+  function compareColumn3Html(it, side, flagsByTitle, titles) {
+    var col = CMP3_COLS.filter(function (c) { return c.key === side; })[0];
+    var html = '<div class="cmp-col ' + col.col + '">' +
+      '<div class="cmp-col-top"><span class="cmp-tag ' + col.tag + '">' + col.label + '</span></div>' +
+      '<div class="detail-head">' + iconHtml(it.icon, 2) +
+      '<div class="detail-title"><div class="d-name">' + esc(it.name) + badgesHtml(it) + '</div>' +
+      '<div class="d-badges">' + genderBadge(it.gender) + '<span class="type-tag">' + esc(it._type) + '</span></div>' +
+      '<div class="d-meta">' + metaLineHtml(it) + '</div></div>' +
+      '</div>';
+    var secMap = {};
+    (it.sections || []).forEach(function (s) { secMap[s[0]] = s[1] || []; });
+    html += '<div class="cmp-sections">';
+    titles.forEach(function (t) {
+      var lines = secMap[t];
+      if (lines == null) {
+        html += '<div class="detail-sec cmp-missing"><div class="sec-title">' + esc(t) + '</div><div class="cmp-missing-text">（なし）</div></div>';
+        return;
+      }
+      var flags = (flagsByTitle[t] || {})[side] || [];
+      var cls = (t === '特殊効果' || t === 'ユニークオプション') ? ' effect' : '';
+      var lis = lines.map(function (l, i) {
+        return '<li' + (flags[i] ? ' class="' + col.hl + '"' : '') + '>' + esc(l) + '</li>';
+      }).join('');
+      html += '<div class="detail-sec' + cls + '"><div class="sec-title">' + esc(t) + '</div><ul>' + lis + '</ul></div>';
+    });
+    html += '</div></div>';
+    return html;
+  }
+
+  function pairSummary(a, b, changedSections) {
+    var s = [];
+    if ((a.req || 0) !== (b.req || 0)) s.push('要求Lv ' + (a.req || 0) + ' → ' + (b.req || 0));
+    if ((a.drop || 0) !== (b.drop || 0)) s.push('DropLv ' + dropLabel(a.drop) + ' → ' + dropLabel(b.drop));
+    if ((a.dropCoef || 0) !== (b.dropCoef || 0)) s.push('ドロップ係数 ' + (a.dropCoef || 0) + ' → ' + (b.dropCoef || 0));
+    if (a.type !== b.type) s.push('種別 ' + a._type + ' → ' + b._type);
+    var ag = genderRestriction(a.gender), bg = genderRestriction(b.gender);
+    if (ag !== bg) s.push('性別 ' + (ag ? genderLabel(ag) : '指定なし') + ' → ' + (bg ? genderLabel(bg) : '指定なし'));
+    changedSections.forEach(function (t) { s.push(t); });
+    return s;
+  }
+
+  function compareThreeHtml(normal, relic, nx) {
+    var levels = [normal, relic, nx];
+    var titles = [];
+    levels.forEach(function (it) {
+      (it.sections || []).forEach(function (s) { if (titles.indexOf(s[0]) === -1) titles.push(s[0]); });
+    });
+    var maps = levels.map(function (it) {
+      var m = {};
+      (it.sections || []).forEach(function (s) { m[s[0]] = s[1] || []; });
+      return m;
+    });
+    var flagsByTitle = {};
+    var changedNR = [], changedRX = [];
+    titles.forEach(function (t) {
+      var n = maps[0][t] || [], r = maps[1][t] || [], x = maps[2][t] || [];
+      var fNR = diffFlags(n, r);
+      var fRX = diffFlags(r, x);
+      var rflags = [];
+      for (var i = 0; i < r.length; i++) rflags[i] = !!(fNR.b[i] || fRX.a[i]);
+      flagsByTitle[t] = { normal: fNR.a, relic: rflags, nx: fRX.b };
+      if (n.join('\n') !== r.join('\n')) changedNR.push(t);
+      if (r.join('\n') !== x.join('\n')) changedRX.push(t);
+    });
+    var sumNR = pairSummary(normal, relic, changedNR);
+    var sumRX = pairSummary(relic, nx, changedRX);
+    function sumLine(label, arr, extraCls) {
+      return '<div class="cmp-sum-main"><span class="cmp-sum-title' + (extraCls || '') + '">' + label + '</span>' +
+        (arr.length ? arr.map(function (x) { return esc(x); }).join('<span class="cmp-sep">／</span>') : '差分はありません') + '</div>';
+    }
+    var legend = '<span class="cmp-legend"><span class="cmp-lg cmp-lg-del">ノーマルだけ</span><span class="cmp-lg cmp-lg-mid">遺物が異なる</span><span class="cmp-lg cmp-lg-add">遺物Nxだけ</span></span>';
+    var sumHtml = '<div class="cmp-summary cmp-summary-3">' +
+      sumLine('ノーマル→遺物', sumNR, '') +
+      sumLine('遺物→遺物Nx', sumRX, ' cmp-sum-title-nx') +
+      legend + '</div>';
+
+    return '<div class="cmp-wrap cmp-wrap-3">' +
+      '<div class="cmp-top"><div class="cmp-title">' + esc(normal.name) + ' <span class="cmp-vs">BFU 3種比較</span></div></div>' +
+      sumHtml +
+      '<div class="cmp-grid cmp-grid-3">' +
+      compareColumn3Html(normal, 'normal', flagsByTitle, titles) +
+      compareColumn3Html(relic, 'relic', flagsByTitle, titles) +
+      compareColumn3Html(nx, 'nx', flagsByTitle, titles) +
+      '</div></div>';
+  }
+
+  // ---------------- item detail modal (single / Nx comparison / BFU 3-way) ----------------
   function openCompare(baseId, nxId) {
     var base = state.byId[baseId], nx = state.byId[nxId];
     if (!base || !nx) return;
     var modal = $('itemModal');
     var body = modal.querySelector('.modal-body');
     body.innerHTML = compareHtml(base, nx);
+    modal.classList.remove('compare3');
     modal.classList.add('compare');
     modal.hidden = false;
     document.body.classList.add('modal-open');
     body.scrollTop = 0;
     state.modalId = nxId;
     state.compare = { baseId: baseId, nxId: nxId };
+    state.bfuCompare = null;
+    writeUrlState();
+  }
+
+  function openBfuCompare(id) {
+    var it = state.byId[id];
+    if (!it || !it.bfuVariants) return;
+    var ids = it.bfuVariants;
+    var normal = state.byId[ids[0]], relic = state.byId[ids[1]], nx = state.byId[ids[2]];
+    if (!normal || !relic || !nx) return;
+    var modal = $('itemModal');
+    var body = modal.querySelector('.modal-body');
+    body.innerHTML = compareThreeHtml(normal, relic, nx);
+    modal.classList.add('compare', 'compare3');
+    modal.hidden = false;
+    document.body.classList.add('modal-open');
+    body.scrollTop = 0;
+    state.modalId = ids[0];
+    state.compare = null;
+    state.bfuCompare = ids[0];
     writeUrlState();
   }
 
   function openItemModal(id, otherNxId) {
     var it = state.byId[id];
     if (!it) return;
+    // BFU (normal / relic / relic Nx) -> show all 3 variants side by side
+    if (it.bfuVariants && it.bfuVariants.length) { openBfuCompare(it.bfuVariants[0]); return; }
     // Nx item -> compare with its base
     if (it.nxBase != null && state.byId[it.nxBase]) { openCompare(it.nxBase, id); return; }
     // base item with Nx versions -> compare with the Nx version (prefer the one we came from)
@@ -838,12 +992,13 @@
     var modal = $('itemModal');
     var body = modal.querySelector('.modal-body');
     body.innerHTML = detailHtml(it, { modal: true });
-    modal.classList.remove('compare');
+    modal.classList.remove('compare', 'compare3');
     modal.hidden = false;
     document.body.classList.add('modal-open');
     body.scrollTop = 0;
     state.modalId = id;
     state.compare = null;
+    state.bfuCompare = null;
     writeUrlState();
   }
 
@@ -851,16 +1006,23 @@
     var modal = $('itemModal');
     if (modal.hidden) return;
     modal.hidden = true;
-    modal.classList.remove('compare');
+    modal.classList.remove('compare', 'compare3');
     document.body.classList.remove('modal-open');
     state.modalId = null;
     state.compare = null;
+    state.bfuCompare = null;
     writeUrlState();
   }
 
   function bindModalEvents() {
     document.addEventListener('click', function (e) {
       if (!e.target.closest) return;
+      var bfu = e.target.closest('button[data-bfu3]');
+      if (bfu) {
+        e.preventDefault();
+        openBfuCompare(parseInt(bfu.getAttribute('data-bfu3'), 10));
+        return;
+      }
       var cmp = e.target.closest('button.btn-compare, button[data-cmp-nx]');
       if (cmp) {
         e.preventDefault();

@@ -46,9 +46,19 @@ BFU_FLAG_BIT = 0x0008
 # 68 systems x req 1250/1500/1750).  No other item has this value.
 HIKIKAKU_FLAG_OFF = 0x210
 HIKIKAKU_FLAG_VALUE = 0x000B
+# Item-name bracket tags that are excluded from the site entirely:
+# - special/event/shop versions of base equipment ([E] event, [R] req30, [G] req100,
+#   [D] req300, [NC]/[PC] req50-700, [A]/[B] event badges/logins, [SV] starter items)
+# - identical copies differing only by trade/upgrade flags
+# Kept on purpose: [Nx], [遺物], [S], [Plus], [プラチナ], [HF] (collab), [N]/[P]/[U] etc.
+EXCLUDED_ITEM_TAGS = frozenset((
+    "E", "R", "G", "D", "NC", "A", "B", "PC", "SV",
+    "GL", "NT", "取引不可", "強化不可", "NoBank", "Trade", "追加分",
+))
+_ITEM_TAG_RE = re.compile(r"\[([^\]]+)\]")
 QUICK_FILTERS = [
     {"id": "lv775", "label": "775", "title": "要求Lv 775"},
-    {"id": "bfu", "label": "BFU", "title": "ブラックファイヤーユニーク（要求Lv 775・BFU 本体）"},
+    {"id": "bfu", "label": "BFU", "title": "ブラックファイヤーユニーク＋[遺物]（BFU 本体17・遺物34・計51）"},
     {"id": "lv800", "label": "800", "title": "要求Lv 800"},
     {"id": "lv900", "label": "900", "title": "要求Lv 900"},
     {"id": "lv1000", "label": "1000", "title": "要求Lv 1000"},
@@ -557,6 +567,35 @@ def _link_nx(items: List[Dict[str, object]]) -> None:
             base.setdefault("nxIds", []).append(it["id"])
 
 
+def _link_bfu(items: List[Dict[str, object]]) -> None:
+    """Attach BFU 3-variant groups: [normal, relic ([遺物]), relic Nx].
+
+    BFU normal items (req 775) have no Nx record; their [遺物] counterparts
+    (req 800) have their own [Nx] record.  All three records share bfuVariants
+    so the viewer can show them side by side.
+    """
+    by_name = {str(it["name"]).strip(): it for it in items}
+    by_id = {it["id"]: it for it in items}
+    for it in items:
+        if "bfu" not in (it.get("q") or []):
+            continue
+        name = str(it["name"]).strip()
+        if name.startswith("[遺物]") or _NX_TAG in name:
+            continue
+        relic = by_name.get("[遺物]" + name)
+        if relic is None:
+            continue
+        ids = [it["id"], relic["id"]]
+        relic_nx = by_name.get("[遺物]" + name + _NX_TAG)
+        if relic_nx is None:
+            nx_ids = relic.get("nxIds") or []
+            relic_nx = by_id.get(nx_ids[0]) if nx_ids else None
+        if relic_nx is not None:
+            ids.append(relic_nx["id"])
+        for i in ids:
+            by_id[i]["bfuVariants"] = list(ids)
+
+
 def extract(
     item_path: str,
     llt_path: Optional[str],
@@ -607,21 +646,26 @@ def extract(
     type_used: Dict[int, int] = {}
     for n, rec in enumerate(real):
         serial = rec.serial
+        name = loc.item_name(serial)
+        tags = _ITEM_TAG_RE.findall(name)
+        if any(t in EXCLUDED_ITEM_TAGS for t in tags):
+            continue
         kind = _u16(rec.raw, 76)
         type_used[kind] = type_used.get(kind, 0) + 1
         tname = loc.type_name(kind)
-        name = loc.item_name(serial)
         mask = normalize_job_mask(_u32(rec.raw, 466))
         req = _u16(rec.raw, 120)
         q: List[str] = []
         hikikaku = _u16(rec.raw, HIKIKAKU_FLAG_OFF) == HIKIKAKU_FLAG_VALUE
-        if req in QUICK_LEVEL_BANDS and not hikikaku:
+        relic = "遺物" in tags
+        if req in QUICK_LEVEL_BANDS and not hikikaku and not relic:
             q.append("lv%d" % req)
         if hikikaku:
             q.append("hikikaku")
         if "[Nx]" in name:
             q.append("nx")
-        if req == 775 and (_u16(rec.raw, BFU_FLAG_OFF) & BFU_FLAG_BIT):
+        # BFU quick filter: BFU base items (req 775) + BFU relics ([遺物], req 800 / Nx)
+        if (_u16(rec.raw, BFU_FLAG_OFF) & BFU_FLAG_BIT) and (req == 775 or relic):
             q.append("bfu")
         item: Dict[str, object] = {
             "id": serial,
@@ -637,11 +681,14 @@ def extract(
             "sections": _build_item_sections(rec, loc),
             "q": q,
         }
+        if relic:
+            item["relic"] = True
         items.append(item)
         if progress and (n % 1500 == 0):
             step("アイテムを変換中... %d / %d" % (n, total), 0.5 + 0.35 * n / max(1, total))
 
     _link_nx(items)
+    _link_bfu(items)
 
     step("オプション（プレフィックス）を変換中...", 0.88)
     prefixes = [_build_prefix_entry(p, loc) for p in db.prefixes]

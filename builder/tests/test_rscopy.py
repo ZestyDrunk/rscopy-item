@@ -163,7 +163,7 @@ def main() -> int:
     res = extract_mod.extract(paths["item"], paths["llt"], paths["catalog"], game)
     check("extract warnings", not res.warnings, res.warnings)
     items = {it["id"]: it for it in res.items}
-    check("items count", len(items) == 14504)
+    check("items count (after exclusions)", len(items) == 12121, len(items))
     check("item 0 name", items[0]["name"] == "ゴールド", items[0]["name"])
     check("item 1 name", items[1]["name"] == "スモールヒールポーション", items[1]["name"])
     check("item 6406 name", items[6406]["name"] == "グレートサムライ[N]", items[6406]["name"])
@@ -238,11 +238,11 @@ def main() -> int:
           section(items, 280, "ユニークオプション") == [
               "防御力 +1", "防御力増加 5％", "集中力 +20", "CPを最大に維持 2秒", "全スキルレベル +1"],
           section(items, 280, "ユニークオプション"))
-    check("item 7431 ブルーベルベット[Nx][R] unique options",
-          section(items, 7431, "ユニークオプション") == [
+    check("item 5279 ブルーベルベット[Nx] unique options",
+          section(items, 5279, "ユニークオプション") == [
               "運 +140", "状態異常の中和 340％", "水属性攻撃力増加 37％", "力 +1/レベル 6",
               "知識 +1/レベル 2", "物理攻撃力増加 25％"],
-          section(items, 7431, "ユニークオプション"))
+          section(items, 5279, "ユニークオプション"))
     # RSCopy 2.4 quirks on newer templates (no official-JP ad-hoc rewriting)
     check("item 12824 孤独な名誉: [damage_type] line omitted by client",
           section(items, 12824, "ユニークオプション") == ["物理強打確率(％) +30％", "最大HP増加 40％", "大地属性抵抗(％) +30％"],
@@ -290,8 +290,8 @@ def main() -> int:
     check("no 共用/指定なし gender lines anywhere",
           all(not (l.startswith("性別: 共用") or l.startswith("性別: 指定なし"))
               for it in res.items for sec in it["sections"] for l in sec[1]))
-    check("gender counts", sum(1 for it in res.items if it["gender"] == "male") == 160
-          and sum(1 for it in res.items if it["gender"] == "female") == 182
+    check("gender counts", sum(1 for it in res.items if it["gender"] == "male") == 91
+          and sum(1 for it in res.items if it["gender"] == "female") == 115
           and sum(1 for it in res.items if it["gender"] == "none") == 4)
     check("job mask normalized (all 26 jobs)", items[360]["jobMask"] == 0x3FFFFFF, hex(items[360]["jobMask"]))
     check("job mask restricted", items[10702]["jobMask"] == 0x4040, hex(items[10702]["jobMask"]))
@@ -319,10 +319,12 @@ def main() -> int:
           and items[4911]["dropCoef"] == 110 and section(items, 4911, "要求能力値") == ["レベル: 180"],
           (section(items, 4911, "ユニークオプション"), items[4911].get("dropCoef"), section(items, 4911, "要求能力値")))
     check("item 10703 Nx base", items[10703].get("nxBase") == 10702)
-    check("item 14006 [Nx][NT] base", items[14006].get("nxBase") == 12502, items[14006].get("nxBase"))
+    check("item 12502 Corrupted Force Sword Nx link (excluded [Nx][NT] not linked)",
+          items[12502].get("nxIds") == [12503] and 14006 not in items,
+          (items[12502].get("nxIds"), 14006 in items))
     nx_total = sum(1 for it in res.items if "[Nx]" in it["name"])
     nx_linked = sum(1 for it in res.items if "[Nx]" in it["name"] and it.get("nxBase") is not None)
-    check("Nx items linked", nx_total == 1917 and nx_linked == 1909, (nx_total, nx_linked))
+    check("Nx items linked", nx_total == 1545 and nx_linked == 1538, (nx_total, nx_linked))
     check("icons metadata", items[1].get("shape") == 0 and items[360].get("shape") == 400)
 
     pre = {p["id"]: p for p in res.prefixes}
@@ -353,7 +355,30 @@ def main() -> int:
     check("meta version", res.meta["client_version"] == "0.0542" and res.meta["patch"] == "70", res.meta["display_version"])
     check("meta genders (restrictions only)", [g[0] for g in res.meta["genders"]] == ["male", "female"], res.meta["genders"])
 
-    # quick filter presets: level bands + BFU + 非規格装備 + Nx
+    # excluded special versions / duplicate copies (name bracket tags)
+    check("item total after exclusions", len(res.items) == 12121 and res.meta["counts"]["items"] == 12121,
+          (len(res.items), res.meta["counts"]["items"]))
+    excluded_samples = {
+        8342: "国王の結び[E]", 2904: "必勝バンダナ[E]", 3425: "イレギュラーアリアン[D]",
+        7642: "イレギュラーアリアン[G]", 7418: "スカルスタック[R]", 3661: "怪力の闘士バッジ 4級[A]",
+        3662: "怪力の闘士バッジ 4級[B]", 8087: "薪割り斧[NC]", 9446: "闘いの眼光 [PC]",
+        8827: "スモールヒールポーション[SV]", 11099: "ディテクティングキューブ[GL]",
+        13978: "万能封印解放道具箱[NT]", 14006: "コラプテッド・フォース・ソード[Nx][NT]",
+        5996: "神秘鏡[取引不可]", 8813: "14th記念ボックス[強化不可]",
+        4116: "プチ・コスミックストーン[NoBank]", 2422: "異次元ボックス[Trade]",
+        3829: "ウシロツノカエルの卵[追加分]", 11534: "聖戦の遺物[E]",
+    }
+    check("excluded tags removed ([E]/[D]/[G]/[R]/[A]/[B]/[NC]/[PC]/[SV]/[GL]/[NT]/... )",
+          all(sid not in items for sid in excluded_samples),
+          [(sid, excluded_samples[sid]) for sid in excluded_samples if sid in items])
+    check("no item with excluded tags remains",
+          all(not (set(extract_mod.EXCLUDED_ITEM_TAGS & set(extract_mod._ITEM_TAG_RE.findall(it["name"]))))
+              for it in res.items))
+    check("kept tags remain ([Nx]/[遺物]/[S]/[Plus]/[プラチナ])",
+          all(sid in items for sid in (4911, 5279, 5169, 8647, 11764, 6406, 6448, 8775, 8776, 14200)),
+          [sid for sid in (4911, 5279, 5169, 8647, 11764, 6406, 6448, 8775, 8776, 14200) if sid not in items])
+
+    # quick filter presets: level bands + BFU (incl. relics) + 非規格装備 + Nx
     qf = res.meta.get("quickFilters") or []
     check("quick filter buttons",
           [f["id"] for f in qf] == ["lv775", "bfu", "lv800", "lv900", "lv1000", "lv1100", "lv1250", "lv1500", "hikikaku", "nx"],
@@ -369,19 +394,38 @@ def main() -> int:
     check("quick filter counts",
           (qcount("bfu"), qcount("nx"), qcount("lv775"), qcount("lv800"), qcount("lv900"), qcount("lv1000"),
            qcount("lv1100"), qcount("lv1250"), qcount("lv1500"), qcount("hikikaku"))
-          == (17, 1917, 276, 366, 125, 428, 144, 183, 23, 204),
+          == (51, 1545, 211, 170, 125, 223, 144, 122, 23, 204),
           (qcount("bfu"), qcount("nx"), qcount("lv775"), qcount("lv800"), qcount("lv900"), qcount("lv1000"),
            qcount("lv1100"), qcount("lv1250"), qcount("lv1500"), qcount("hikikaku")))
     bfu_ids = sorted(it["id"] for it in res.items if "bfu" in (it.get("q") or []))
-    check("BFU quick filter = 17 BFU base items (8285..8301)",
-          bfu_ids == list(range(8285, 8302)), bfu_ids)
+    check("BFU quick filter = BFU base 17 (8285..8301) + relics 34 (8775..8808)",
+          bfu_ids == list(range(8285, 8302)) + list(range(8775, 8809)), bfu_ids)
     check("775UMU is not BFU",
           "lv775" in items[9122].get("q", []) and "bfu" not in items[9122].get("q", []) and items[9122]["name"] == "巨神の甲冑",
           items[9122].get("q"))
-    check("BFU [E] / relic not in BFU quick filter",
-          "bfu" not in items[8342].get("q", []) and "bfu" not in items[8775].get("q", [])
-          and "lv800" in items[8342].get("q", []),
-          (items[8342].get("q"), items[8775].get("q")))
+    check("relics moved from lv800 to BFU; relic Nx also stays in nx",
+          "bfu" in items[8775].get("q", []) and "lv800" not in items[8775].get("q", [])
+          and items[8776].get("q") == ["nx", "bfu"]
+          and all("遺物" not in it["name"] or "lv800" not in (it.get("q") or []) for it in res.items),
+          (items[8775].get("q"), items[8776].get("q")))
+    check("BFU [E] excluded entirely",
+          8342 not in items and all("[E]" not in it["name"] for it in res.items))
+
+    # BFU 3-variant groups: normal / [遺物] / [遺物][Nx]
+    bfu_groups = {tuple(it["bfuVariants"]) for it in res.items if it.get("bfuVariants")}
+    check("BFU 3-variant groups = 17 [normal, relic, relicNx]",
+          len(bfu_groups) == 17 and all(len(g) == 3 for g in bfu_groups)
+          and items[8285].get("bfuVariants") == [8285, 8775, 8776]
+          and items[8775].get("bfuVariants") == [8285, 8775, 8776]
+          and items[8776].get("bfuVariants") == [8285, 8775, 8776]
+          and items[8775].get("relic") is True and items[8776].get("relic") is True
+          and "relic" not in items[8285]
+          and items[8776].get("nxBase") == 8775 and items[8285]["req"] == 775 and items[8775]["req"] == 800
+          and all("遺物" in items[g[1]]["name"] and items[g[2]]["name"].endswith("[Nx]") for g in bfu_groups),
+          (len(bfu_groups), items[8285].get("bfuVariants"), items[8776].get("bfuVariants")))
+    check("non-BFU items have no bfuVariants",
+          sum(1 for it in res.items if it.get("bfuVariants")) == 51
+          and all("bfu" in (it.get("q") or []) for it in res.items if it.get("bfuVariants")))
 
     # 非規格装備: raw +0x210 == 0x000B, IDs 14200..14403 (68 x req 1250/1500/1750)
     hk_ids = sorted(it["id"] for it in res.items if "hikikaku" in (it.get("q") or []))
@@ -415,6 +459,10 @@ def main() -> int:
           'id="btnCopyUrl"' in web_index
           and "function readUrlParams" in web_app and "function currentUrlParams" in web_app
           and "function writeUrlState" in web_app and "function applyUrlState" in web_app)
+    check("BFU 3-way compare UI functions",
+          "function compareThreeHtml" in web_app and "function openBfuCompare" in web_app
+          and "function bfuBoxHtml" in web_app and "data-bfu3" in web_app
+          and "bfuCompare" in web_app and "quickHint" in web_index)
 
     print("\n%s" % ("ALL OK" if not failures else "FAILED: " + ", ".join(failures)))
     return 0 if not failures else 1
