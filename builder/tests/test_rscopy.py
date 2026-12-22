@@ -394,9 +394,13 @@ def main() -> int:
     check("quick filter counts",
           (qcount("bfu"), qcount("nx"), qcount("lv775"), qcount("lv800"), qcount("lv900"), qcount("lv1000"),
            qcount("lv1100"), qcount("lv1250"), qcount("lv1500"), qcount("hikikaku"))
-          == (51, 1545, 211, 170, 125, 223, 144, 122, 23, 204),
+          == (51, 1545, 194, 170, 125, 223, 144, 122, 23, 204),
           (qcount("bfu"), qcount("nx"), qcount("lv775"), qcount("lv800"), qcount("lv900"), qcount("lv1000"),
            qcount("lv1100"), qcount("lv1250"), qcount("lv1500"), qcount("hikikaku")))
+    check("BFU excluded from lv775 (no item is both bfu and lv775)",
+          all(not ({"bfu", "lv775"} <= set(it.get("q") or [])) for it in res.items)
+          and "lv775" not in items[8285].get("q", []) and "bfu" in items[8285].get("q", []),
+          items[8285].get("q"))
     bfu_ids = sorted(it["id"] for it in res.items if "bfu" in (it.get("q") or []))
     check("BFU quick filter = BFU base 17 (8285..8301) + relics 34 (8775..8808)",
           bfu_ids == list(range(8285, 8302)) + list(range(8775, 8809)), bfu_ids)

@@ -658,14 +658,15 @@ def extract(
         q: List[str] = []
         hikikaku = _u16(rec.raw, HIKIKAKU_FLAG_OFF) == HIKIKAKU_FLAG_VALUE
         relic = "遺物" in tags
-        if req in QUICK_LEVEL_BANDS and not hikikaku and not relic:
+        # BFU quick filter: BFU base items (req 775) + BFU relics ([遺物], req 800 / Nx)
+        is_bfu = bool(_u16(rec.raw, BFU_FLAG_OFF) & BFU_FLAG_BIT) and (req == 775 or relic)
+        if req in QUICK_LEVEL_BANDS and not hikikaku and not relic and not is_bfu:
             q.append("lv%d" % req)
         if hikikaku:
             q.append("hikikaku")
         if "[Nx]" in name:
             q.append("nx")
-        # BFU quick filter: BFU base items (req 775) + BFU relics ([遺物], req 800 / Nx)
-        if (_u16(rec.raw, BFU_FLAG_OFF) & BFU_FLAG_BIT) and (req == 775 or relic):
+        if is_bfu:
             q.append("bfu")
         item: Dict[str, object] = {
             "id": serial,
