@@ -721,7 +721,8 @@ def main() -> int:
     check("restriction badge legend (sample badges + hover detail)",
           "LIMIT_BADGE_ORDER" in web_app and "function buildLimitLegend" in web_app
           and "buildLimitLegend();" in web_app and "limitLegendItems" in web_app
-          and "limitLegendItems" in web_index and "制限バッジ（サンプル）" in web_index
+          and "limitLegendItems" in web_index and "制限バッジ" in web_index
+          and "（サンプル）" not in web_index.split("limitLegend")[1].split("</div>")[0]
           and "制限のない（可能な）項目にはバッジを表示しません" in web_index
           and ".limit-legend" in web_css and ".limit-legend-items" in web_css
           and "badge.classList.contains('lbadge')" in web_app
