@@ -731,14 +731,12 @@ def main() -> int:
     check("display settings (page size / view) stay right of quick filters",
           web_index.index('id="pageSize"') > web_index.index('id="quickRow"')
           and web_index.index('id="pageSize"') < web_index.index('id="itemStats"')
-          and web_index.index('id="qExcludeQuest"') < web_index.index('id="pageSize"')
           and 'class="field-view-group"' in web_index
           and ".field-view-group { display: flex; gap: 14px; align-items: flex-end; margin-left: auto; flex-wrap: wrap; }" in web_css)
-    check("quest exclude checkbox sits at right end of quick filters row",
-          web_index.index('id="quickButtons"') < web_index.index('id="qExcludeQuest"')
-          and web_index.index('id="qExcludeQuest"') < web_index.index('class="field-view-group"')
-          and 'class="check quick-exclude"' in web_index
-          and ".quick-row .quick-exclude" in web_css)
+    check("quest exclude checkbox removed",
+          "qExcludeQuest" not in web_index and "qExcludeQuest" not in web_app
+          and "xq" not in web_app and "クエスト関連を除く" not in web_index
+          and ".quick-exclude" not in web_css)
     check("tab switcher moved into header center (docked tab look, not sticky)",
           web_index.count('class="main-tabs"') == 1
           and 'class="main-tabs"' in web_index.split('<header class="site-header">')[1].split('</header>')[0]
@@ -800,14 +798,12 @@ def main() -> int:
           and "color: #fff0cf" in web_css and "color: #dcfff2" in web_css
           and "inset 3px 0 0 #ff6b6b" in web_css and "inset 3px 0 0 #ffc04d" in web_css
           and "inset 3px 0 0 #4cf0b8" in web_css)
-    check("restriction badges UI + quest exclude checkbox",
+    check("restriction badges UI",
           "LIMIT_BADGE_META" in web_app and "function limitBadgesHtml" in web_app
           and "function limitBadgesBar" in web_app and "有効期限有" in web_app
-          and "クエスト" in web_app and "qExcludeQuest" in web_app
+          and "クエスト" in web_app
           and "消耗品のうち、重ねて所持できないアイテム" in web_app
           and "装備品などには表示しません" in web_app
-          and "xq" in web_app and "クエスト関連を除く" in web_app
-          and 'id="qExcludeQuest"' in web_index and "クエスト関連を除く" in web_index
           and ".lbadge" in web_css and ".limit-badges" in web_css
           and "data-limit=\"' + k + '\"" in web_app and "title=\"" not in web_app.split("function limitBadgeHtml")[1].split("function limitBadgesHtml")[0]
           and "limitBadgesBar(it)" in web_app.split("function render()")[1].split("function renderPager")[0]

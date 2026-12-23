@@ -459,7 +459,6 @@
     var dropRaw = $('qDrop').value.trim();
     var drop = dropRaw === '' ? NaN : parseInt(dropRaw, 10);
     if (!isNaN(drop)) add('drop', drop);
-    if ($('qExcludeQuest').checked) add('xq', '1');
     if (state.limit) add('lim', state.limit);
     if (state.quick) add('quick', state.quick);
     if (state.quick === 'hikikaku' && state.hreq != null) add('hreq', state.hreq);
@@ -534,7 +533,6 @@
       $('qReqMin').checked = p.reqMin === '1';
     }
     if (p.drop != null && /^\d+$/.test(p.drop)) $('qDrop').value = String(parseInt(p.drop, 10));
-    $('qExcludeQuest').checked = p.xq === '1';
     state.limit = (p.lim && LIMIT_BADGE_META[p.lim]) ? p.lim : '';
     syncLegendButtons();
     state.quick = '';
@@ -763,7 +761,7 @@
   function bindItemEvents() {
     var t;
     $('qFull').addEventListener('input', function () { clearTimeout(t); t = setTimeout(runFilter, 120); });
-    ['qType', 'qJob', 'qJobAll', 'qGender', 'qReq', 'qReqMin', 'qDrop', 'qExcludeQuest', 'pageSize'].forEach(function (id) {
+    ['qType', 'qJob', 'qJobAll', 'qGender', 'qReq', 'qReqMin', 'qDrop', 'pageSize'].forEach(function (id) {
       $(id).addEventListener('change', runFilter);
       if (id === 'qReq' || id === 'qDrop') $(id).addEventListener('input', function () { clearTimeout(t); t = setTimeout(runFilter, 200); });
     });
@@ -830,7 +828,6 @@
     $('qReq').value = '';
     $('qReqMin').checked = false;
     $('qDrop').value = '';
-    $('qExcludeQuest').checked = false;
     state.limit = '';
     syncLegendButtons();
   }
@@ -887,7 +884,6 @@
     var umu = (quick === 'lv775') ? !!state.umu : false;
     var limit = state.limit;
     var qJobAll = $('qJobAll').checked;
-    var qExcludeQuest = $('qExcludeQuest').checked;
     var ALL_JOBS = 0x3FFFFFF;
     state.pageSize = parseInt($('pageSize').value, 10) || 50;
 
@@ -909,7 +905,6 @@
         if (qReqMin ? it.req < qReq : it.req !== qReq) return false;
       }
       if (qDrop !== null && !isNaN(qDrop) && it.drop !== qDrop) return false;
-      if (qExcludeQuest && it.limits && it.limits.indexOf('quest') !== -1) return false;
       if (limit && (!it.limits || it.limits.indexOf(limit) === -1)) return false;
       if (quick) {
         if (!it.q.length || it.q.indexOf(quick) === -1) return false;
@@ -926,7 +921,6 @@
     if (qGender !== '') desc.push('性別=' + genderLabel(qGender));
     if (qReq !== null && !isNaN(qReq)) desc.push('要求Lv' + (qReqMin ? '≥' : '=') + qReq);
     if (qDrop !== null && !isNaN(qDrop)) desc.push('DropLv=' + qDrop);
-    if (qExcludeQuest) desc.push('クエスト関連を除く');
     if (limit) desc.push('制限=' + (LIMIT_BADGE_META[limit] ? LIMIT_BADGE_META[limit].t : limit));
     if (hreq != null) desc.push('要求Lv=' + hreq);
     if (umu) desc.push('DropLv=775');
@@ -1166,7 +1160,7 @@
     });
     var hasManual = $('qFull').value.trim() !== '' || $('qType').value !== '' || $('qJob').value !== '' ||
       $('qGender').value !== '' || $('qReq').value.trim() !== '' || $('qDrop').value.trim() !== '' ||
-      $('qExcludeQuest').checked || !!state.limit;
+      !!state.limit;
     var html = '<div class="empty-title">該当するアイテムがありません。</div>';
     if (hasQuick && hasManual) {
       html += '<div class="empty-note">クイック絞り込み「' + esc(quickLabel) + '」と手動フィルタ（' + esc(manual.join(' ／ ')) +
