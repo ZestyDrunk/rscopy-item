@@ -422,6 +422,30 @@ tr.item-row td.name-cell .icon-wrap { margin-right: 7px; vertical-align: middle;
 .nxbadge { background: #3a2a23; border: 1px solid #6b4635; color: #e0a07e; }
 .relicbadge { background: #103730; border: 1px solid #2d7a6c; color: #8ce5d1; }
 .mintbadge { background: #103328; border: 1px solid #2f7a5f; color: #8be7c2; }
+
+/* ---------- base-record restriction badges (bottom of card / row / detail) ---------- */
+.limit-badges { display: flex; flex-wrap: wrap; gap: 3px 4px; align-items: center; margin-top: 4px; }
+tr.item-row td.name-cell .limit-badges { margin-top: 3px; }
+.lbadge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+  padding: 0 5px;
+  border-radius: 3px;
+  border: 1px solid #3f392f;
+  background: #17151a;
+  color: #a99e8b;
+  white-space: nowrap;
+  cursor: help;
+  vertical-align: middle;
+}
+.lbadge.lb-trade, .lbadge.lb-bank { background: #22141a; border-color: #53303a; color: #e2a8b2; }
+.lbadge.lb-seiren, .lbadge.lb-rensei, .lbadge.lb-bunkai, .lbadge.lb-bf, .lbadge.lb-op, .lbadge.lb-cosmo {
+  background: #1c1814; border-color: #4a3f30; color: #cdbb9c;
+}
+.lbadge.lb-expiry { background: #211d12; border-color: #544a2c; color: #d8c68e; }
+.lbadge.lb-quest { background: #1b1726; border-color: #453a5c; color: #c5b1e4; }
 .type-tag {
   display: inline-block;
   background: #18151b;

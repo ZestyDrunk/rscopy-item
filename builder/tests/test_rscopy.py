@@ -301,6 +301,35 @@ def main() -> int:
     check("no unresolved bracket placeholders in +794 options",
           all("[" not in l and "]" not in l for it in res.items for l in opt_lines(items, it["id"])))
 
+    # ---- base-record restriction badges / tooltip notes (FUN_1402b6c90) ----
+    lim_counts = {}
+    for it in res.items:
+        for k in (it.get("limits") or []):
+            lim_counts[k] = lim_counts.get(k, 0) + 1
+    check("base restriction flag counts", lim_counts == {
+        "trade": 5034, "bank": 3126, "seiren": 41, "rensei": 61, "bunkai": 361,
+        "expiry": 424, "bf": 3, "op": 28, "cosmo": 24, "quest": 1219}, lim_counts)
+    check("base restriction flag examples",
+          items[614].get("limits") == ["trade", "bank"]
+          and items[12933].get("limits") == ["trade", "bank", "seiren", "bunkai"]
+          and items[11351].get("limits") == ["trade", "bank", "rensei", "bunkai", "op"]
+          and items[8065].get("limits") == ["trade", "bank", "bunkai"]
+          and items[615].get("limits") == ["trade", "expiry"]
+          and items[30000].get("limits") == ["seiren", "rensei", "bf", "op"]
+          and items[11764].get("limits") == ["trade", "bunkai", "cosmo"]
+          and items[630].get("limits") == ["trade", "bank", "quest"]
+          and items[4497].get("limits") is None,
+          {i: items[i].get("limits") for i in (614, 12933, 11351, 8065, 615, 30000, 11764, 630, 4497)})
+    check("base tooltip notes: 装備数制限(0/1) / 混沌の大地専用 / 初心者用",
+          section(items, 4497, "基本情報")[-1] == "装備数制限(0/1)"
+          and section(items, 10375, "基本情報")[-1] == "混沌の大地専用"
+          and section(items, 2749, "基本情報")[-1] == "初心者用のアイテムです。レベル20を越えると効果が減少します。"
+          and sum(1 for it in res.items if "装備数制限(0/1)" in section(items, it["id"], "基本情報")) == 125
+          and sum(1 for it in res.items if "混沌の大地専用" in section(items, it["id"], "基本情報")) == 2
+          and sum(1 for it in res.items if "ギルド戦専用" in section(items, it["id"], "基本情報")) == 0,
+          (section(items, 4497, "基本情報")[-2:], section(items, 10375, "基本情報")[-2:],
+           section(items, 2749, "基本情報")[-2:]))
+
     # merged 基本情報: RSCopy 2.4 prints both option groups inside <基本情報>
     # (basic stats -> GenerateData effects -> +794 options)
     allowed_sections = {"基本情報", "要求能力値", "着用・使用可能な職業", "補足情報"}
@@ -679,6 +708,16 @@ def main() -> int:
           and "color: #fff0cf" in web_css and "color: #dcfff2" in web_css
           and "inset 3px 0 0 #ff6b6b" in web_css and "inset 3px 0 0 #ffc04d" in web_css
           and "inset 3px 0 0 #4cf0b8" in web_css)
+    check("restriction badges UI + quest exclude checkbox",
+          "LIMIT_BADGE_META" in web_app and "function limitBadgesHtml" in web_app
+          and "function limitBadgesBar" in web_app and "有効期限有" in web_app
+          and "クエスト" in web_app and "qExcludeQuest" in web_app
+          and "xq" in web_app and "クエスト関連を除く" in web_app
+          and 'id="qExcludeQuest"' in web_index and "クエスト関連を除く" in web_index
+          and ".lbadge" in web_css and ".limit-badges" in web_css
+          and "title=\"' + esc(m.t) + '：' + esc(m.d)" in web_app
+          and "limitBadgesBar(it)" in web_app.split("function render()")[1].split("function renderPager")[0]
+          and "limitBadgesBar(it)" in web_app.split("function detailHtml")[1].split("function updateQuickHint")[0])
     check("icon badge hover detail tooltip (user-facing name + meaning only)",
           "function showBadgeTip" in web_app and "function bindBadgeTipEvents" in web_app
           and "data-badge" in web_app and "EXTRA_BADGE_NAMES" in web_app

@@ -174,6 +174,33 @@
     return relicBadge(it) + nonstandardBadge(it) + nxBadge(it);
   }
 
+  // ---------------- base-record restriction badges (bottom of card / row / detail) ----------------
+  var LIMIT_BADGE_META = {
+    trade: { t: '取引不可', d: '他のプレイヤーと取引できないアイテム' },
+    bank: { t: '銀行不可', d: '銀行に預けられないアイテム' },
+    seiren: { t: '製錬不可', d: '製錬できないアイテム' },
+    rensei: { t: '錬成不可', d: '錬成できないアイテム' },
+    bunkai: { t: '分解不可', d: '分解できないアイテム' },
+    expiry: { t: '有効期限有', d: '有効期限のあるアイテム' },
+    bf: { t: 'BF強化不可', d: 'ブラックファイヤー装備強化ができないアイテム' },
+    op: { t: 'OP強化不可', d: 'オプション強化ができないアイテム' },
+    cosmo: { t: '保管箱不可', d: 'コスチューム保管ボックスに入れられないアイテム' },
+    quest: { t: 'クエスト', d: 'クエスト関連物品' }
+  };
+  function limitBadgesHtml(it) {
+    var arr = (it && it.limits) || [];
+    if (!arr.length) return '';
+    return arr.map(function (k) {
+      var m = LIMIT_BADGE_META[k];
+      if (!m) return '';
+      return '<span class="lbadge lb-' + k + '" title="' + esc(m.t) + '：' + esc(m.d) + '">' + esc(m.t) + '</span>';
+    }).join('');
+  }
+  function limitBadgesBar(it) {
+    var h = limitBadgesHtml(it);
+    return h ? '<div class="limit-badges">' + h + '</div>' : '';
+  }
+
   // ---------------- icon overlay badges (itemType.sad, 23 animations) ----------------
   // The badge sheet is 23 rows (RSCopy itemType.sad animation index) x 21 frames.
   // Each cell is 15x11; CSS steps(21) at 12fps plays the 21 frames (1.75s loop).
@@ -398,6 +425,7 @@
     var dropRaw = $('qDrop').value.trim();
     var drop = dropRaw === '' ? NaN : parseInt(dropRaw, 10);
     if (!isNaN(drop)) add('drop', drop);
+    if ($('qExcludeQuest').checked) add('xq', '1');
     if (state.quick) add('quick', state.quick);
     if (state.view !== 'list') add('view', state.view);
     if (state.sort.key !== 'id' || !state.sort.asc) {
@@ -469,6 +497,7 @@
       $('qReqMin').checked = p.reqMin === '1';
     }
     if (p.drop != null && /^\d+$/.test(p.drop)) $('qDrop').value = String(parseInt(p.drop, 10));
+    $('qExcludeQuest').checked = p.xq === '1';
     state.quick = '';
     if (p.quick && (META.quickFilters || []).some(function (f) { return f.id === p.quick; })) state.quick = p.quick;
     syncQuickButtons();
@@ -537,6 +566,10 @@
         textParts.push(sec[0]);
         (sec[1] || []).forEach(function (l) { textParts.push(l); });
       });
+      (raw.limits || []).forEach(function (k) {
+        var lm = LIMIT_BADGE_META[k];
+        if (lm) textParts.push(lm.t + ' ' + lm.d);
+      });
       return {
         id: raw.id, name: raw.name || '', type: raw.type, req: raw.req || 0, drop: raw.drop || 0,
         dropCoef: raw.dropCoef || 0, costumeId: (raw.costumeId == null ? null : raw.costumeId),
@@ -546,6 +579,7 @@
         isNx: raw.nxBase != null || String(raw.name || '').indexOf('[Nx]') !== -1,
         relic: !!raw.relic,
         nonstandard: !!raw.nonstandard,
+        limits: raw.limits || [],
         iconBadges: raw.iconBadges || null,
         bfuVariants: (raw.bfuVariants && raw.bfuVariants.length ? raw.bfuVariants : null),
         nameColor: raw.nameColor || 'normal',
@@ -668,7 +702,7 @@
   function bindItemEvents() {
     var t;
     $('qFull').addEventListener('input', function () { clearTimeout(t); t = setTimeout(runFilter, 120); });
-    ['qType', 'qJob', 'qJobAll', 'qGender', 'qReq', 'qReqMin', 'qDrop', 'pageSize'].forEach(function (id) {
+    ['qType', 'qJob', 'qJobAll', 'qGender', 'qReq', 'qReqMin', 'qDrop', 'qExcludeQuest', 'pageSize'].forEach(function (id) {
       $(id).addEventListener('change', runFilter);
       if (id === 'qReq' || id === 'qDrop') $(id).addEventListener('input', function () { clearTimeout(t); t = setTimeout(runFilter, 200); });
     });
@@ -718,6 +752,7 @@
     $('qReq').value = '';
     $('qReqMin').checked = false;
     $('qDrop').value = '';
+    $('qExcludeQuest').checked = false;
     state.quick = '';
     syncQuickButtons();
     runFilter();
@@ -750,6 +785,7 @@
     var qDrop = qDropRaw === '' ? null : parseInt(qDropRaw, 10);
     var quick = state.quick;
     var qJobAll = $('qJobAll').checked;
+    var qExcludeQuest = $('qExcludeQuest').checked;
     var ALL_JOBS = 0x3FFFFFF;
     state.pageSize = parseInt($('pageSize').value, 10) || 50;
 
@@ -771,6 +807,7 @@
         if (qReqMin ? it.req < qReq : it.req !== qReq) return false;
       }
       if (qDrop !== null && !isNaN(qDrop) && it.drop !== qDrop) return false;
+      if (qExcludeQuest && it.limits && it.limits.indexOf('quest') !== -1) return false;
       if (quick) {
         if (!it.q.length || it.q.indexOf(quick) === -1) return false;
       }
@@ -784,6 +821,7 @@
     if (qGender !== '') desc.push('性別=' + genderLabel(qGender));
     if (qReq !== null && !isNaN(qReq)) desc.push('要求Lv' + (qReqMin ? '≥' : '=') + qReq);
     if (qDrop !== null && !isNaN(qDrop)) desc.push('DropLv=' + qDrop);
+    if (qExcludeQuest) desc.push('クエスト関連を除く');
     if (quick) {
       var qf = (META.quickFilters || []).filter(function (f) { return f.id === quick; })[0];
       desc.push('クイック=' + (qf ? qf.label : quick));
@@ -964,7 +1002,7 @@
       '<div class="d-meta">' + metaLineHtml(it) + '</div>' +
       '</div></div>';
     var secs = (it.sections || []).map(function (s, i) { return sectionHtml(s, it, i); }).join('');
-    return head + familyBoxHtml(it, true) + '<div class="detail-grid">' + secs + '</div>';
+    return head + familyBoxHtml(it, true) + '<div class="detail-grid">' + secs + '</div>' + limitBadgesBar(it);
   }
 
   function updateQuickHint() {
@@ -998,7 +1036,7 @@
       var html = pageData.map(function (it) {
         return '<tr class="item-row" data-id="' + it.id + '">' +
           '<td class="col-id">' + it.id + '</td>' +
-          '<td class="name-cell"><span class="caret">▸</span>' + iconHtml(it.icon, 1, it) + '<span class="name-text">' + esc(it.name) + '</span>' + badgesHtml(it) + '</td>' +
+          '<td class="name-cell"><div class="name-line"><span class="caret">▸</span>' + iconHtml(it.icon, 1, it) + '<span class="name-text">' + esc(it.name) + '</span>' + badgesHtml(it) + '</div>' + limitBadgesBar(it) + '</td>' +
           '<td class="col-type"><span class="type-tag">' + esc(it._type) + '</span></td>' +
           '<td class="col-gender">' + genderBadge(it.gender) + '</td>' +
           '<td class="col-num">' + (it.req || '-') + '</td>' +
@@ -1019,6 +1057,7 @@
           '<div class="c-sub">' + metaLineHtml(it) + '</div>' +
           familyBoxHtml(it, false) +
           '<div class="c-sections">' + textOnly + '</div>' +
+          limitBadgesBar(it) +
           '</div>';
       }).join('');
       syncBadges();
@@ -1095,7 +1134,7 @@
       }).join('');
       html += '<div class="detail-sec"><div class="sec-title">' + sectionTitleHtml(t) + '</div><ul>' + lis + '</ul></div>';
     });
-    html += '</div></div>';
+    html += '</div>' + limitBadgesBar(it) + '</div>';
     return html;
   }
 
@@ -1176,7 +1215,7 @@
       }).join('');
       html += '<div class="detail-sec"><div class="sec-title">' + sectionTitleHtml(t) + '</div><ul>' + lis + '</ul></div>';
     });
-    html += '</div></div>';
+    html += '</div>' + limitBadgesBar(it) + '</div>';
     return html;
   }
 

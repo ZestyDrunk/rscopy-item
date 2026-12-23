@@ -297,6 +297,54 @@ def icon_badges(raw: bytes, kind: int) -> Optional[Dict[str, int]]:
     return out or None
 
 
+# ---- base-record tooltip notes / restriction flags (RSCopy 2.4 FUN_1402b6c90) ----
+# All of these come from the 1212B item_utf8.dat record (shared by every copy);
+# individual/post-attached data (sealed options, titles, etc.) is out of scope.
+def base_limits(raw: bytes, kind: int) -> List[str]:
+    """Restriction badges derived from the base record, in display order."""
+    out: List[str] = []
+    flags = _u32(raw, 0x1A0)
+    if flags & 0x4000:          # 取引不可アイテム (FUN_1402c4f10)
+        out.append("trade")
+    if flags & 0x1000:          # 銀行取引不可
+        out.append("bank")
+    mask = raw[0x282]
+    if mask & 0x01:             # 製錬不可
+        out.append("seiren")
+    if mask & 0x04:             # 錬成不可
+        out.append("rensei")
+    if (kind != 59 and (_u32(raw, 0x1FC) & 0x2000)) or (kind == 59 and (mask & 0x20)):
+        out.append("bunkai")    # 分解不可
+    if _u16(raw, 0x1A4) > 1999:  # 有効期間あり (year at +0x1A4)
+        out.append("expiry")
+    if mask & 0x08:             # ブラックファイヤー装備強化不可
+        out.append("bf")
+    if mask & 0x10:             # オプション強化不可
+        out.append("op")
+    if kind == 59 and (mask & 0x40):  # コスチューム保管ボックス使用不可
+        out.append("cosmo")
+    qkey = _u16(raw, 0x90)
+    if (qkey & 3) in (0, 1) and (qkey >> 2) != 9999:  # クエスト関連物品
+        out.append("quest")
+    return out
+
+
+def base_tooltip_notes(raw: bytes) -> List[str]:
+    """In-game tooltip text lines that come from the base item record."""
+    notes: List[str] = []
+    limit = (_u32(raw, 0x1C0) >> 25) & 7   # 装備数制限 (upper bound y; x is runtime equip count)
+    if limit:
+        notes.append("装備数制限(0/%d)" % limit)
+    flags = _u16(raw, 0x212)
+    if flags & 0x4000:
+        notes.append("混沌の大地専用")
+    if flags & 0x8000:
+        notes.append("ギルド戦専用")
+    if _u32(raw, 0x1A0) & 0x02000000:
+        notes.append("初心者用のアイテムです。レベル20を越えると効果が減少します。")
+    return notes
+
+
 def read_generate_slots(raw: bytes) -> List[Tuple[int, List[int]]]:
     """GenerateData 4 x 10 bytes at +158: effect u16 + 4 selector u16."""
     slots: List[Tuple[int, List[int]]] = []
@@ -467,9 +515,12 @@ def _build_item_sections(rec: itemdb.ItemRecord, loc: Localizer) -> Tuple[List[L
     base_count = len(lines)
     eff_count = len(eff_lines)
     uni_count = len(uni_lines)
+    note_lines = base_tooltip_notes(raw)
+    note_count = len(note_lines)
     lines.extend(eff_lines)
     lines.extend(uni_lines)
-    basic_groups = [base_count, eff_count, uni_count]
+    lines.extend(note_lines)
+    basic_groups = [base_count, eff_count, uni_count, note_count]
     if lines:
         si = len(sections)
         sections.append(["基本情報", lines])
@@ -786,6 +837,9 @@ def extract(
             item["nonstandard"] = True
         if relic:
             item["relic"] = True
+        limits = base_limits(rec.raw, kind)
+        if limits:
+            item["limits"] = limits
         badges = icon_badges(rec.raw, kind)
         if badges:
             item["iconBadges"] = badges
