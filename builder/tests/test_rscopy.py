@@ -599,7 +599,7 @@ def main() -> int:
           and "ICON_BADGE_FRAMES" in web_app and "background-position-y" in web_app
           and "item-badges.png" in web_css and ".icon-badge" in web_css
           and ".icon-wrap" in web_css and "steps(21)" in web_css
-          and "badge-frames-1" in web_css and "prefers-reduced-motion" in web_css)
+          and "badge-frames-1" in web_css and "prefers-reduced-motion" not in web_css)
 
     print("\n%s" % ("ALL OK" if not failures else "FAILED: " + ", ".join(failures)))
     return 0 if not failures else 1

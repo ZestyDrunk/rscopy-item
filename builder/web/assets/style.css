@@ -354,9 +354,6 @@ tr.item-row td.name-cell .icon-wrap { margin-right: 7px; vertical-align: middle;
   from { background-position-x: 0; }
   to { background-position-x: -630px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .icon-badge { animation: none; background-position-x: 0; }
-}
 
 /* ---------- badges ---------- */
 .gbadge {
