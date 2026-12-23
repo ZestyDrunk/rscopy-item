@@ -222,7 +222,7 @@ RSCopy 2.4 の独自コンテナ。中身は**テキストを抜き出した旧 
 - レコード = `[1212B 構造体][u32 dataLen][dataLen バイトの説明文]` × 30,004。
   - 実アイテムは `serial >= 0` の **14,504 件**（0〜14,499 と テスト用 30,000〜30,003）。
     残りは `serial = -1` の未使用／テンプレート枠。
-- レコード後ろの tail（2019build `common/common/ItemDatTail.cpp` と同じ連鎖）:
+- レコード後ろの tail（旧クライアントのソースコード `common/common/ItemDatTail.cpp` と同じ連鎖）:
   `prefix grid (144B × 972)` → nested array → container (`0xABC123EF`) →
   `[0x44]` カスタム(6,421) → `[0x44]`(186) → `[0xA8]`(506) → `[0xF8C]`(235) →
   `[0xD2]`(179) → `[0x538]` セット(37) → trailer(3,504B)。
@@ -290,7 +290,7 @@ RSCopy 2.4 クライアントのローダ（`FUN_14035cce0`）は、レコード
   実質男性専用になるが、性別ビットは共用）。そのため「共用」「指定なし」はサイトに表示せず、
   **男性専用（bit4 のみ）／女性専用（bit5 のみ）のときだけ** バッジ・詳細の「性別: …」行・性別フィルタに出します。
 - **職業マスク**: 正規化の結果 7,651 件が全 26 職。マスク 0 の 5 件（復帰者専用の剣など）は制限なし扱いで「全職業」。
-- **ミニペットエサ分類**（2019build `CItem::getMiniPetFeedType` 相当）: 武器・矢弾系 → 精霊型、鎧・兜・手袋・ベルト・ブーツ・マント → 自然型、
+- **ミニペットエサ分類**（旧クライアントの `CItem::getMiniPetFeedType` 相当）: 武器・矢弾系 → 精霊型、鎧・兜・手袋・ベルト・ブーツ・マント → 自然型、
   その他の装備（アクセサリ・盾など） → 神霊型。特殊エサ 3 種（活動の破片 3262 / 推敲の羽 3263 / シンとリンのおもちゃ 3264）は
   GenerateData[0] の効果コード 252/253/254 で精霊型／自然型／神霊型に対応します。非装備品（ポーション等）には表示しません。
 
@@ -434,18 +434,19 @@ RSCopy はデータ本体に韓国語（またはプレースホルダ）を持�
 
 ### 2.5 参考にしたソース
 
-- 2019build `common/common/ItemDatTail.cpp` / `.h`（tail 連鎖）
-- 2019build `common/common/LltPackText.cpp` / `LltItemName.cpp`（LLT コンテナ・pack の用途）
-- 2019build `common/common/CItemDefine.h`（レコード・接頭辞の構造、`CBasicItemData` のフィールド順）
-- 2019build `Client/Red Stone/CItemEffect.cpp` / `CItemPrefix.cpp`（効果文のプレースホルダ処理）
-- 2019build `Client/Red Stone/CItem.cpp`（`getMiniPetFeedType` / `getExpForMiniPet` / ツールチップ構成）
+- 旧クライアントのソースコード:
+  - `common/common/ItemDatTail.cpp` / `.h`（tail 連鎖）
+  - `common/common/LltPackText.cpp` / `LltItemName.cpp`（LLT コンテナ・pack の用途）
+  - `common/common/CItemDefine.h`（レコード・接頭辞の構造、`CBasicItemData` のフィールド順）
+  - `Client/Red Stone/CItemEffect.cpp` / `CItemPrefix.cpp`（効果文のプレースホルダ処理）
+  - `Client/Red Stone/CItem.cpp`（`getMiniPetFeedType` / `getExpForMiniPet` / ツールチップ構成）
 - RSCopy 2.4 クライアント（`Red Stone.exe`）の Ghidra 解析:
   - `RSENTUT1` 復元手順 `FUN_140357460` / `FUN_140357230` 等
   - アイテム DB ローダ `FUN_14035cce0`（実行時構造体 0x2d6B へのコピー元オフセット。+794 の 12 枠配列、+414〜+533、性別・職業マスクの正規化を確認）
   - 接頭辞ローダ `FUN_140355e20`（実行時テーブル `DAT_1452d75b0` とベース値テーブル `DAT_1461ced20` / `DAT_1461cf520`）、
     接頭辞コメント `FUN_1402852b0`、オプション一覧向け `FUN_140286480`、リマップ表 `DAT_14061b730`、
     組み込みテンプレート表 `DAT_140721f50`
-- RS_Viewer の `formats/smi.js`（`iconItem.smi` の形式参考）
+- RS_Viewer（<https://github.com/ZestyDrunk/RS_Viewer>）の `formats/smi.js`（`iconItem.smi` の形式参考）
 
 ## 3. 既知の制限・今後
 
