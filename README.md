@@ -60,7 +60,7 @@ Pillow がない場合もアイコン以外は生成できます（警告を出�
   assets/
     style.css, app.js
     item-icons.png      アイテムアイコン（iconItem.smi 5,300 枚、80 列 × 67 行の 34px タイル）
-    item-badges.png     アイコンオーバーレイバッジ（RSCopy 2.4 itemType.sad 23種、15×11px × 23列）
+    item-badges.png     アイコンオーバーレイバッジ（RSCopy 2.4 itemType.sad 23種 × 21フレーム、15×11px セル、315×253px）
     chest.svg           ヘッダーの宝箱アイコン
     icon.svg / icon-*.png  favicon・アプリアイコン
   data/
@@ -91,6 +91,8 @@ Pillow がない場合もアイコン以外は生成できます（警告を出�
     - 右下: `ULTIMATE`（anm 19、raw +0x210 bit1）優先、`DX`（anm 4、raw +0x210 bit0）。
     - データは `iconBadges: {tl, br}`（`itemType.sad` のアニメーション番号）として `items.js` に保持。
     - 一覧は 34px 等倍、カード・詳細・比較は 68px の 2 倍表示（`image-rendering: pixelated`）。バッジ名は `title` に表示。
+    - 各バッジはゲーム内と同じ **21フレーム・12fps（1.75秒ループ）のスプライトアニメーション** を CSS `steps(21)` で再生します。
+      `prefers-reduced-motion: reduce` 環境では静止画（フレーム0）になります。
     - `NT`（anm 22）は RSCopy 2.4 exe の描画コードから参照が見つからず未使用扱い。`RARE`（0）・一般的な `SUPER`（2）・`SET`（18）は
       接頭辞・インスタンス依存のためベースアイテムには原則表示されません。
   - 行クリック・カード・モーダルでツールチップ風の詳細を表示。RSCopy 2.4 のツールチップ生成（`FUN_1402b6c90`）と同じく、

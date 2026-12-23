@@ -336,13 +336,27 @@ tr.item-row td.name-cell .icon-wrap { margin-right: 7px; vertical-align: middle;
   display: block;
   background-image: url(item-badges.png);
   background-repeat: no-repeat;
+  background-position-x: 0;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   pointer-events: auto;
+  animation: badge-frames-1 1.75s steps(21) infinite;
 }
+.icon-wrap-2 .icon-badge { animation-name: badge-frames-2; }
 .icon-badge.badge-tl { left: 0; top: 0; }
 .icon-badge.badge-br { right: 1px; bottom: 1px; }
 .icon-wrap-2 .icon-badge.badge-br { right: 2px; bottom: 2px; }
+@keyframes badge-frames-1 {
+  from { background-position-x: 0; }
+  to { background-position-x: -315px; }
+}
+@keyframes badge-frames-2 {
+  from { background-position-x: 0; }
+  to { background-position-x: -630px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-badge { animation: none; background-position-x: 0; }
+}
 
 /* ---------- badges ---------- */
 .gbadge {

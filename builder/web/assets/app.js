@@ -174,11 +174,12 @@
   }
 
   // ---------------- icon overlay badges (itemType.sad, 23 animations) ----------------
-  // The badge strip is 23 fixed 15x11 cells (index = RSCopy itemType.sad animation).
+  // The badge sheet is 23 rows (RSCopy itemType.sad animation index) x 21 frames.
+  // Each cell is 15x11; CSS steps(21) at 12fps plays the 21 frames (1.75s loop).
   // 0 RARE, 1 UNIQUE, 2 SUPER, 3 QUEST, 4 DX, 5..14 EXTRA_10..1,
   // 15 SPECIAL, 16 ABSOLUTE, 17 UNLIMITED, 18 SET, 19 ULTIMATE,
   // 20 N (Nx/非規格), 21 P (costume P/Plus), 22 NT (unused in 2.4)
-  var ICON_BADGE_CELL_W = 15, ICON_BADGE_CELL_H = 11, ICON_BADGE_COUNT = 23;
+  var ICON_BADGE_CELL_W = 15, ICON_BADGE_CELL_H = 11, ICON_BADGE_FRAMES = 21, ICON_BADGE_ROWS = 23;
   var ICON_BADGE_META = {
     0: { w: 9, h: 9, t: 'レア' },
     1: { w: 9, h: 9, t: 'ユニーク' },
@@ -209,8 +210,8 @@
     var m = ICON_BADGE_META[idx];
     if (!m) return '';
     var style = 'width:' + (m.w * scale) + 'px;height:' + (m.h * scale) + 'px;' +
-      'background-size:' + (ICON_BADGE_COUNT * ICON_BADGE_CELL_W * scale) + 'px ' + (ICON_BADGE_CELL_H * scale) + 'px;' +
-      'background-position:' + (-idx * ICON_BADGE_CELL_W * scale) + 'px 0';
+      'background-size:' + (ICON_BADGE_FRAMES * ICON_BADGE_CELL_W * scale) + 'px ' + (ICON_BADGE_ROWS * ICON_BADGE_CELL_H * scale) + 'px;' +
+      'background-position-y:' + (-idx * ICON_BADGE_CELL_H * scale) + 'px';
     if (pos === 'br') style += ';right:' + scale + 'px;bottom:' + scale + 'px';
     return '<span class="icon-badge badge-' + pos + '" style="' + style + '" title="' + esc(m.t) + '" aria-label="' + esc(m.t) + '"></span>';
   }

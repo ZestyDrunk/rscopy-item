@@ -407,7 +407,8 @@ def main() -> int:
     with open(badge_png, "rb") as f:
         png = f.read(24)
     bw, bh = struct.unpack(">II", png[16:24])
-    check("icon badge sprite sheet 23 x 15x11", png[:8] == b"\x89PNG\r\n\x1a\n" and (bw, bh) == (345, 11), (bw, bh))
+    check("icon badge animated sprite sheet (21 frames x 23 anims, 15x11 cells)",
+          png[:8] == b"\x89PNG\r\n\x1a\n" and (bw, bh) == (315, 253), (bw, bh))
 
     pre = {p["id"]: p for p in res.prefixes}
     check("prefix 0 [力Lv1] (pack22 #63, range)", pre[0]["name"] == "[力Lv1]" and pre[0]["effect"] == "力 +1~1"
@@ -593,10 +594,12 @@ def main() -> int:
           and ".gc-ltcyan" in web_css and ".name-unique" in web_css and ".name-nx" in web_css
           and ".name-mint" in web_css and ".detail-box" in web_css and "#edcd99" in web_css
           and "#c4643c" in web_css and "#4ff2a8" in web_css and "color-scheme: dark" in web_css)
-    check("icon overlay badge UI",
+    check("icon overlay badge UI + CSS sprite animation",
           "iconBadges" in web_app and "function iconBadgeHtml" in web_app
+          and "ICON_BADGE_FRAMES" in web_app and "background-position-y" in web_app
           and "item-badges.png" in web_css and ".icon-badge" in web_css
-          and ".icon-wrap" in web_css)
+          and ".icon-wrap" in web_css and "steps(21)" in web_css
+          and "badge-frames-1" in web_css and "prefers-reduced-motion" in web_css)
 
     print("\n%s" % ("ALL OK" if not failures else "FAILED: " + ", ".join(failures)))
     return 0 if not failures else 1
