@@ -206,8 +206,8 @@ a:hover { color: #f6dea0; }
 }
 .field { display: flex; flex-direction: column; gap: 4px; }
 .field label { font-size: 11px; font-weight: 700; color: #b7a47c; letter-spacing: 0.03em; }
-.field-wide { flex: 1 1 240px; min-width: 200px; }
-.field-actions { margin-left: auto; }
+.field-wide { flex: 1 1 200px; min-width: 180px; }
+.field-actions { margin-left: 0; }
 .field input[type="text"], .field input[type="number"], .field select {
   height: 34px;
   padding: 4px 9px;

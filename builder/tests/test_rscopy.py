@@ -690,6 +690,10 @@ def main() -> int:
           and "data-req" in web_app and "$('quickHint').addEventListener('click'" in web_app
           and "非規格かつ要求Lv" in web_app and "already ? '' : lv" in web_app
           and ".quick-hint .hint-link" in web_css and ".quick-hint .hint-link.active" in web_css)
+    check("filter clear button placed top-left of filter card",
+          web_index.index('id="btnReset"') < web_index.index('id="qFull"')
+          and ".field-actions { margin-left: 0; }" in web_css
+          and "flex: 1 1 200px" in web_css)
     check("tab switcher moved into header center (docked tab look, not sticky)",
           web_index.count('class="main-tabs"') == 1
           and 'class="main-tabs"' in web_index.split('<header class="site-header">')[1].split('</header>')[0]

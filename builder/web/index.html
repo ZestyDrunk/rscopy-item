@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RSCopy アイテムデータ</title>
   <link rel="icon" type="image/png" href="assets/icon-64.png">
-  <link rel="stylesheet" href="assets/style.css?v=20261224f">
+  <link rel="stylesheet" href="assets/style.css?v=20261224g">
 </head>
 <body>
   <header class="site-header">
@@ -30,6 +30,16 @@
   <section id="tab-item" class="tab-panel active">
     <div class="controls card">
       <div class="filter-grid">
+        <div class="field field-actions">
+          <label>操作</label>
+          <div class="seg">
+            <button id="btnReset" type="button">条件クリア</button>
+            <!-- 一時非表示（2026-12-23）: URLコピー・名称のみコピー
+            <button id="btnCopyUrl" type="button" title="現在の絞り込み条件のURLをコピー">URLコピー</button>
+            <button id="btnCopyNames" type="button" class="btn-accent">名称のみコピー</button>
+            -->
+          </div>
+        </div>
         <div class="field field-wide">
           <label for="qFull">キーワード</label>
           <input type="text" id="qFull" placeholder="名称・種別・効果などから検索" autocomplete="off">
@@ -85,16 +95,6 @@
           <div class="quick-row" id="quickRow">
             <div id="quickButtons" class="quick-buttons"></div>
             <span class="muted" id="quickNote">（データを見てからボタンを追加予定）</span>
-          </div>
-        </div>
-        <div class="field field-actions">
-          <label>&nbsp;</label>
-          <div class="seg">
-            <button id="btnReset" type="button">条件クリア</button>
-            <!-- 一時非表示（2026-12-23）: URLコピー・名称のみコピー
-            <button id="btnCopyUrl" type="button" title="現在の絞り込み条件のURLをコピー">URLコピー</button>
-            <button id="btnCopyNames" type="button" class="btn-accent">名称のみコピー</button>
-            -->
           </div>
         </div>
       </div>
@@ -199,6 +199,6 @@
   <script src="data/meta.js"></script>
   <script src="data/items.js"></script>
   <script src="data/prefixes.js"></script>
-  <script src="assets/app.js?v=20261224f"></script>
+  <script src="assets/app.js?v=20261224g"></script>
 </body>
 </html>
