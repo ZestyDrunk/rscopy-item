@@ -671,6 +671,14 @@ def main() -> int:
           "function compareThreeHtml" in web_app and "function openBfuCompare" in web_app
           and "function bfuBoxHtml" in web_app and "data-bfu3" in web_app
           and "bfuCompare" in web_app and "quickHint" in web_index)
+    bfu_box = web_app.split("function bfuBoxHtml")[1].split("function familyBoxHtml")[0]
+    check("BFU 3-way box shows label only for current, plain names for others",
+          "labels[idx] + '・表示中</span>'" in bfu_box
+          and "（' + labels[idx] + '・表示中）" not in bfu_box
+          and "（' + labels[idx] + '）" not in bfu_box
+          and "nameHtml(n) + '</span>" not in bfu_box
+          and "data-bfu3" in bfu_box and "ノーマル・遺物・Nxを並べて比較" in bfu_box
+          and "BFU 3種:" in bfu_box)
     check("black-gold tooltip theme + game colour rendering",
           "function richTextHtml" in web_app and "function sectionTitleHtml" in web_app
           and "&lt;" in web_app and "nameColorClass" in web_app

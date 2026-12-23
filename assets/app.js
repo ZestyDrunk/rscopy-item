@@ -958,9 +958,9 @@
       var n = state.byId[id];
       if (!n) return;
       if (n.id === it.id) {
-        links.push('<span class="bfu-current ' + nameColorClass(n) + '">' + nameHtml(n) + '</span> <span class="muted">（' + labels[idx] + '・表示中）</span>');
+        links.push('<span class="bfu-current">' + labels[idx] + '・表示中</span>');
       } else {
-        links.push('<a href="#" class="item-link ' + nameColorClass(n) + '" data-item="' + n.id + '">' + nameHtml(n) + '</a> <span class="muted">（' + labels[idx] + '）</span>');
+        links.push('<a href="#" class="item-link ' + nameColorClass(n) + '" data-item="' + n.id + '">' + nameHtml(n) + '</a>');
       }
     });
     if (!links.length) return '';
