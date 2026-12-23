@@ -410,7 +410,7 @@
     items: [], byId: {}, filtered: [],
     page: 1, pageSize: 50, view: 'list', tab: 'item',
     sort: { key: 'id', asc: true },
-    quick: '', limit: '', modalId: null, compare: null, bfuCompare: null, filterDesc: []
+    quick: '', limit: '', hreq: null, modalId: null, compare: null, bfuCompare: null, filterDesc: []
   };
   var opsState = { all: [], filtered: [], page: 1, pageSize: 50, view: 'table' };
   var suppressSync = false;
@@ -461,6 +461,7 @@
     if ($('qExcludeQuest').checked) add('xq', '1');
     if (state.limit) add('lim', state.limit);
     if (state.quick) add('quick', state.quick);
+    if (state.quick === 'hikikaku' && state.hreq != null) add('hreq', state.hreq);
     if (state.view !== 'list') add('view', state.view);
     if (state.sort.key !== 'id' || !state.sort.asc) {
       add('sort', state.sort.key);
@@ -536,6 +537,16 @@
     syncLegendButtons();
     state.quick = '';
     if (p.quick && (META.quickFilters || []).some(function (f) { return f.id === p.quick; })) state.quick = p.quick;
+    state.hreq = null;
+    if (state.quick === 'hikikaku') {
+      if (p.hreq != null && /^\d+$/.test(p.hreq)) state.hreq = parseInt(p.hreq, 10);
+      else if (p.req != null && /^\d+$/.test(p.req) && p.reqMin !== '1') {
+        // 旧共有URL（?quick=hikikaku&req=1250）は非規格の要求Lv条件として扱い、入力欄には入れない
+        state.hreq = parseInt(p.req, 10);
+        $('qReq').value = '';
+        $('qReqMin').checked = false;
+      }
+    }
     syncQuickButtons();
 
     state.view = p.view === 'card' ? 'card' : 'list';
@@ -731,6 +742,7 @@
 
   function setQuickFilter(id) {
     state.quick = (state.quick === id) ? '' : id;
+    if (state.quick !== 'hikikaku') state.hreq = null;
     syncQuickButtons();
     runFilter();
   }
@@ -768,10 +780,8 @@
     $('quickHint').addEventListener('click', function (e) {
       var b = e.target && e.target.closest ? e.target.closest('button[data-req]') : null;
       if (!b) return;
-      var lv = b.getAttribute('data-req');
-      var already = $('qReq').value.trim() === lv && !$('qReqMin').checked;
-      $('qReq').value = already ? '' : lv;
-      $('qReqMin').checked = false;
+      var lv = parseInt(b.getAttribute('data-req'), 10);
+      state.hreq = (state.hreq === lv) ? null : lv;
       runFilter();
     });
 
@@ -815,6 +825,7 @@
   function resetFilters() {
     clearManualFields();
     state.quick = '';
+    state.hreq = null;
     syncQuickButtons();
     runFilter();
   }
@@ -826,6 +837,7 @@
 
   function clearQuickFilter() {
     state.quick = '';
+    state.hreq = null;
     syncQuickButtons();
     runFilter();
   }
@@ -856,6 +868,7 @@
     var qDropRaw = $('qDrop').value.trim();
     var qDrop = qDropRaw === '' ? null : parseInt(qDropRaw, 10);
     var quick = state.quick;
+    var hreq = (quick === 'hikikaku') ? state.hreq : null;
     var limit = state.limit;
     var qJobAll = $('qJobAll').checked;
     var qExcludeQuest = $('qExcludeQuest').checked;
@@ -885,6 +898,7 @@
       if (quick) {
         if (!it.q.length || it.q.indexOf(quick) === -1) return false;
       }
+      if (hreq != null && it.req !== hreq) return false;
       return true;
     });
     // 適用中の絞り込みを stats バーに表示するための説明
@@ -897,6 +911,7 @@
     if (qDrop !== null && !isNaN(qDrop)) desc.push('DropLv=' + qDrop);
     if (qExcludeQuest) desc.push('クエスト関連を除く');
     if (limit) desc.push('制限=' + (LIMIT_BADGE_META[limit] ? LIMIT_BADGE_META[limit].t : limit));
+    if (hreq != null) desc.push('要求Lv=' + hreq);
     if (quick) {
       var qf = (META.quickFilters || []).filter(function (f) { return f.id === quick; })[0];
       desc.push('クイック=' + (qf ? qf.label : quick));
@@ -1083,10 +1098,8 @@
   // Hint text with clickable requirement-level links (e.g. 非規格: 1250 / 1500 / 1750).
   function quickHintHtml(hint, links) {
     var html = esc(hint);
-    var cur = $('qReq').value.trim();
-    var exact = !$('qReqMin').checked;
     (links || []).forEach(function (n) {
-      var active = exact && cur === String(n);
+      var active = state.quick === 'hikikaku' && state.hreq != null && Number(state.hreq) === Number(n);
       var btn = '<button type="button" class="hint-link' + (active ? ' active' : '') + '" data-req="' + n + '"' +
         ' title="非規格かつ要求Lv ' + n + ' で絞り込む' + (active ? '（クリックで解除）' : '') + '">' + n + '</button>';
       var re = new RegExp('(^|[^0-9])' + n + '(?=$|[^0-9])');
@@ -1123,8 +1136,11 @@
       quickLabel = qf ? qf.label : state.quick;
     }
     var hasQuick = !!state.quick;
-    var manual = (state.filterDesc || []).filter(function (d) { return d.indexOf('クイック=') !== 0; });
-    var hasManual = manual.length > 0;
+    var hreqDesc = (state.quick === 'hikikaku' && state.hreq != null) ? ('要求Lv=' + state.hreq) : null;
+    var manual = (state.filterDesc || []).filter(function (d) { return d.indexOf('クイック=') !== 0 && d !== hreqDesc; });
+    var hasManual = $('qFull').value.trim() !== '' || $('qType').value !== '' || $('qJob').value !== '' ||
+      $('qGender').value !== '' || $('qReq').value.trim() !== '' || $('qDrop').value.trim() !== '' ||
+      $('qExcludeQuest').checked || !!state.limit;
     var html = '<div class="empty-title">該当するアイテムがありません。</div>';
     if (hasQuick && hasManual) {
       html += '<div class="empty-note">クイック絞り込み「' + esc(quickLabel) + '」と手動フィルタ（' + esc(manual.join(' ／ ')) +

@@ -685,10 +685,18 @@ def main() -> int:
           and "updateEmptyMessage(total)" in web_app
           and "isEmpty ? 'none' : ''" in web_app and "isEmpty ? 'none' : 'grid'" in web_app
           and ".empty-actions" in web_css and ".empty-clear.primary" in web_css and ".empty-note" in web_css)
-    check("非規格 hint clickable req links (1250/1500/1750 -> 非規格 + req filter)",
+    check("非規格 hint clickable req links (separate hreq state, not written into 要求Lv input)",
           "function quickHintHtml" in web_app and "reqLinks" in web_app and "hint-link" in web_app
           and "data-req" in web_app and "$('quickHint').addEventListener('click'" in web_app
-          and "非規格かつ要求Lv" in web_app and "already ? '' : lv" in web_app
+          and "非規格かつ要求Lv" in web_app
+          and "state.hreq = (state.hreq === lv) ? null : lv;" in web_app
+          and "if (state.quick !== 'hikikaku') state.hreq = null;" in web_app
+          and "var hreq = (quick === 'hikikaku') ? state.hreq : null;" in web_app
+          and "if (hreq != null && it.req !== hreq) return false;" in web_app
+          and "if (state.quick === 'hikikaku' && state.hreq != null) add('hreq', state.hreq);" in web_app
+          and "Number(state.hreq) === Number(n)" in web_app
+          and "already ? '' : lv" not in web_app
+          and "$('qReq').value = already" not in web_app
           and ".quick-hint .hint-link" in web_css and ".quick-hint .hint-link.active" in web_css)
     check("filter clear button placed top-left of filter card",
           web_index.index('id="btnReset"') < web_index.index('id="qFull"')
