@@ -377,12 +377,15 @@ def _build_item_sections(rec: itemdb.ItemRecord, loc: Localizer) -> Tuple[List[L
         rng = _u16(raw, 102)
         if rng:
             lines.append("射程: %d" % rng)
+    # Site-only fields (price / stack limit) are NOT part of the in-game tooltip.
+    # They go to the separate <補足情報> section instead of 基本情報.
+    supp_lines: List[str] = []
     price = _i32(raw, 96)
     if price:
-        lines.append("価格: %s G" % format(price, ","))
+        supp_lines.append("価格: %s G" % format(price, ","))
     stack = _u16(raw, 146)
     if stack > 1:
-        lines.append("スタック数: %d" % stack)
+        supp_lines.append("スタック上限 %d" % stack)
 
     # ---- GenerateData 4 slots (all slots, including effect 0 = defense) ----
     # RSCopy 2.4 prints these inside <基本情報> before the 12-slot option array.
@@ -477,6 +480,10 @@ def _build_item_sections(rec: itemdb.ItemRecord, loc: Localizer) -> Tuple[List[L
         if gcode in GENDER_RESTRICTED:
             sec_lines.append("性別: %s" % GENDER_LABELS[gcode])
         sections.append(["着用・使用可能な職業", sec_lines])
+
+    # ---- 補足情報 (site-only: price, stack limit >= 2, etc.) ----
+    if supp_lines:
+        sections.append(["補足情報", supp_lines])
 
     return sections, colored, basic_groups
 

@@ -282,7 +282,7 @@ def main() -> int:
 
     # merged 基本情報: RSCopy 2.4 prints both option groups inside <基本情報>
     # (basic stats -> GenerateData effects -> +794 options)
-    allowed_sections = {"基本情報", "要求能力値", "着用・使用可能な職業"}
+    allowed_sections = {"基本情報", "要求能力値", "着用・使用可能な職業", "補足情報"}
     check("no separate 特殊効果/ユニークオプション sections (merged into 基本情報)",
           all(sec[0] in allowed_sections for it in res.items for sec in it["sections"]),
           sorted({sec[0] for it in res.items for sec in it["sections"]} - allowed_sections))
@@ -314,6 +314,26 @@ def main() -> int:
     check("feed 3263 自然型 (special)", "ミニペットエサ分類: 自然型" in section(items, 3263, "基本情報"))
     check("feed 3264 神霊型 (special)", "ミニペットエサ分類: 神霊型" in section(items, 3264, "基本情報"))
     check("feed not shown for potions", all("ミニペットエサ分類" not in l for l in section(items, 1, "基本情報")))
+
+    # 補足情報: site-only fields (price / stack limit) are separated from 基本情報
+    check("price/stack are not in 基本情報",
+          all(not l.startswith("価格:") and not l.startswith("スタック数:")
+              and not l.startswith("スタック上限 ") for it in res.items
+              for l in section(items, it["id"], "基本情報")))
+    check("補足情報 has price for item 128 and no stack (stack=1 hidden)",
+          section(items, 128, "補足情報") == ["価格: 50 G"], section(items, 128, "補足情報"))
+    check("補足情報 has price + スタック上限 for stackable item 35",
+          section(items, 35, "補足情報") == ["価格: 15,000 G", "スタック上限 50"],
+          section(items, 35, "補足情報"))
+    check("補足情報 has stack only when price=0 (item 686)",
+          section(items, 686, "補足情報") == ["スタック上限 200"], section(items, 686, "補足情報"))
+    check("補足情報 lines are only 価格 or スタック上限 (stack>=2)",
+          all(l.startswith("価格: ") or (l.startswith("スタック上限 ") and int(l.split()[-1]) >= 2)
+              for it in res.items for l in section(items, it["id"], "補足情報")))
+    check("補足情報 appears after 基本情報/要求能力値/職業",
+          all([sec[0] for sec in it["sections"]][-1:] != ["補足情報"] or
+              [sec[0] for sec in it["sections"]].index("補足情報") == len(it["sections"]) - 1
+              for it in res.items if section(items, it["id"], "補足情報")))
 
     # gender / job mask (only explicit male-only / female-only restrictions are shown)
     check("gender shared -> no 性別 line", items[128]["gender"] == "shared"
