@@ -671,6 +671,15 @@ def main() -> int:
           any("<!--" in _lines[j] for j in range(max(0, _ci - 2), _ci + 1))
           and any("-->" in _lines[j] for j in range(_ni + 1, min(len(_lines), _ni + 4)))
           and "if ($('btnCopyUrl'))" in web_app and "if ($('btnCopyNames'))" in web_app)
+    check("tab switcher moved into header center (docked tab look, not sticky)",
+          web_index.count('class="main-tabs"') == 1
+          and 'class="main-tabs"' in web_index.split('<header class="site-header">')[1].split('</header>')[0]
+          and "grid-template-columns: 1fr auto 1fr" in web_css
+          and "position: sticky" not in web_css.split(".main-tabs {")[1].split("}")[0]
+          and "border-radius: 8px 8px 0 0" in web_css
+          and "top: 44px" not in web_css
+          and "top: 0;" in web_css.split(".controls {")[1].split("}")[0]
+          and "@media (max-width: 900px)" in web_css)
     check("DropLv shows raw value (no 9999/0 -> '-' replacement)",
           "function dropLabel" in web_app
           and "(v === 9999 || v === 0) ? '-'" not in web_app)
