@@ -604,6 +604,22 @@ tr.detail-row td { padding: 8px 14px 16px 30px; border-bottom: 1px solid var(--g
 .pagination .page-info { font-size: 12px; color: var(--muted); margin-left: 8px; }
 
 .empty { padding: 26px; text-align: center; color: var(--muted); }
+.empty.card { margin-top: 14px; padding: 22px 16px 24px; }
+.empty-title { font-size: 15px; font-weight: 700; color: var(--ink); }
+.empty-note { margin: 7px auto 0; max-width: 760px; font-size: 12px; line-height: 1.75; color: #cfc4ad; }
+.empty-clear {
+  margin-top: 13px;
+  height: 32px;
+  padding: 0 18px;
+  border-radius: 6px;
+  border: 1px solid #e2c27a;
+  background: linear-gradient(180deg, #d8b56d, #a9833f);
+  color: #1b1408;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.empty-clear:hover { background: linear-gradient(180deg, #e5c680, #b68f47); }
 
 /* ---------- option tab ---------- */
 .name-list { padding: 12px 16px; white-space: pre-wrap; font-family: var(--mono); font-size: 13px; line-height: 1.7; color: var(--ink); }

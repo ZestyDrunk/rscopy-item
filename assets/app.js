@@ -1067,6 +1067,33 @@
     }
   }
 
+  // Shown in both list and card views when the filters match 0 items.
+  function updateEmptyMessage(total) {
+    var box = $('emptyMessage');
+    if (!box) return;
+    if (total !== 0) { box.hidden = true; box.innerHTML = ''; return; }
+    var quickLabel = '';
+    if (state.quick) {
+      var qf = (META.quickFilters || []).filter(function (f) { return f.id === state.quick; })[0];
+      quickLabel = qf ? qf.label : state.quick;
+    }
+    var manual = (state.filterDesc || []).filter(function (d) { return d.indexOf('クイック=') !== 0; });
+    var html = '<div class="empty-title">該当するアイテムがありません。</div>';
+    if (state.quick && manual.length) {
+      html += '<div class="empty-note">クイック絞り込み「' + esc(quickLabel) + '」と手動フィルタ（' + esc(manual.join(' ／ ')) +
+        '）は AND で併用されます。どちらかを変えるか、下の「条件クリア」で解除してください。</div>';
+    } else if (state.filterDesc && state.filterDesc.length) {
+      html += '<div class="empty-note">絞り込み条件: ' + esc(state.filterDesc.join(' ／ ')) + '</div>';
+    }
+    if ((state.filterDesc && state.filterDesc.length) || state.quick) {
+      html += '<button type="button" class="empty-clear">条件クリア</button>';
+    }
+    box.innerHTML = html;
+    box.hidden = false;
+    var btn = box.querySelector('.empty-clear');
+    if (btn) btn.addEventListener('click', resetFilters);
+  }
+
   function render() {
     var total = state.filtered.length;
     var size = state.pageSize;
@@ -1081,8 +1108,11 @@
     $('itemStats').innerHTML = '表示中: <b>' + total.toLocaleString() + '</b> / 全 <b>' + state.items.length.toLocaleString() + '</b> 件' +
       '　（' + state.page + ' / ' + pages + ' ページ）' + fdesc;
     updateQuickHint();
+    updateEmptyMessage(total);
+    var isEmpty = total === 0;
 
     if (state.view === 'list') {
+      $('listView').style.display = isEmpty ? 'none' : '';
       var html = pageData.map(function (it) {
         return '<tr class="item-row" data-id="' + it.id + '">' +
           '<td class="col-id">' + it.id + '</td>' +
@@ -1096,8 +1126,8 @@
       }).join('');
       $('tableBody').innerHTML = html;
       syncBadges();
-      $('emptyMessage').hidden = total !== 0;
     } else {
+      $('cardView').style.display = isEmpty ? 'none' : 'grid';
       $('cardView').innerHTML = pageData.map(function (it) {
         var textOnly = (it.sections || []).map(function (s, i) { return sectionHtml(s, it, i); }).join('');
         return '<div class="item-card">' +
