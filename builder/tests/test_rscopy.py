@@ -694,6 +694,12 @@ def main() -> int:
           web_index.index('id="btnReset"') < web_index.index('id="qFull"')
           and ".field-actions { margin-left: 0; }" in web_css
           and "flex: 1 1 200px" in web_css)
+    check("display settings (page size / view) moved next to quick filters on the right",
+          web_index.index('id="pageSize"') > web_index.index('id="quickRow"')
+          and web_index.index('id="pageSize"') < web_index.index('class="limit-legend"')
+          and web_index.index('id="qExcludeQuest"') < web_index.index('id="pageSize"')
+          and 'class="field-view-group"' in web_index
+          and ".field-view-group { display: flex; gap: 14px; align-items: flex-end; margin-left: auto; flex-wrap: wrap; }" in web_css)
     check("tab switcher moved into header center (docked tab look, not sticky)",
           web_index.count('class="main-tabs"') == 1
           and 'class="main-tabs"' in web_index.split('<header class="site-header">')[1].split('</header>')[0]

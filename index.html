@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RSCopy アイテムデータ</title>
   <link rel="icon" type="image/png" href="assets/icon-64.png">
-  <link rel="stylesheet" href="assets/style.css?v=20261224g">
+  <link rel="stylesheet" href="assets/style.css?v=20261224h">
 </head>
 <body>
   <header class="site-header">
@@ -71,22 +71,6 @@
           <input type="number" id="qDrop" min="0" placeholder="0">
         </div>
         <div class="field">
-          <label for="pageSize">表示数</label>
-          <select id="pageSize">
-            <option value="20">20</option>
-            <option value="50" selected>50</option>
-            <option value="100">100</option>
-            <option value="200">200</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>表示形式</label>
-          <div class="seg">
-            <button id="btnList" class="active" type="button">リスト</button>
-            <button id="btnCard" type="button">カード</button>
-          </div>
-        </div>
-        <div class="field">
           <label>除外</label>
           <label class="check" title="クエスト関連物品を一覧から除く"><input type="checkbox" id="qExcludeQuest">クエスト関連を除く</label>
         </div>
@@ -95,6 +79,24 @@
           <div class="quick-row" id="quickRow">
             <div id="quickButtons" class="quick-buttons"></div>
             <span class="muted" id="quickNote">（データを見てからボタンを追加予定）</span>
+          </div>
+        </div>
+        <div class="field-view-group">
+          <div class="field">
+            <label for="pageSize">表示数</label>
+            <select id="pageSize">
+              <option value="20">20</option>
+              <option value="50" selected>50</option>
+              <option value="100">100</option>
+              <option value="200">200</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>表示形式</label>
+            <div class="seg">
+              <button id="btnList" class="active" type="button">リスト</button>
+              <button id="btnCard" type="button">カード</button>
+            </div>
           </div>
         </div>
       </div>
@@ -199,6 +201,6 @@
   <script src="data/meta.js"></script>
   <script src="data/items.js"></script>
   <script src="data/prefixes.js"></script>
-  <script src="assets/app.js?v=20261224g"></script>
+  <script src="assets/app.js?v=20261224h"></script>
 </body>
 </html>
