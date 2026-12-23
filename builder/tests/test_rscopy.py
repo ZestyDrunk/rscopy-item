@@ -672,15 +672,19 @@ def main() -> int:
           any("<!--" in _lines[j] for j in range(max(0, _ci - 2), _ci + 1))
           and any("-->" in _lines[j] for j in range(_ni + 1, min(len(_lines), _ni + 4)))
           and "if ($('btnCopyUrl'))" in web_app and "if ($('btnCopyNames'))" in web_app)
-    check("0-result note shown in both list and card views with clear button",
+    check("0-result note shown in both list and card views with split clear buttons",
           'id="emptyMessage"' in web_index
           and web_index.index('id="emptyMessage"') < web_index.index('id="listView"')
           and "function updateEmptyMessage" in web_app
           and "AND で併用されます" in web_app and "empty-clear" in web_app
-          and "resetFilters" in web_app.split("function updateEmptyMessage")[1].split("function render()")[0]
+          and "function clearManualFilters" in web_app and "function clearQuickFilter" in web_app
+          and "data-empty-action" in web_app and "クイックのみ解除" in web_app
+          and "詳細条件のみ解除" in web_app and "すべて解除" in web_app
+          and "clearQuickFilter()" in web_app and "clearManualFilters()" in web_app
+          and "resetFilters()" in web_app.split("function updateEmptyMessage")[1].split("function render()")[0]
           and "updateEmptyMessage(total)" in web_app
           and "isEmpty ? 'none' : ''" in web_app and "isEmpty ? 'none' : 'grid'" in web_app
-          and ".empty-note" in web_css and ".empty-clear" in web_css)
+          and ".empty-actions" in web_css and ".empty-clear.primary" in web_css and ".empty-note" in web_css)
     check("非規格 hint clickable req links (1250/1500/1750 -> 非規格 + req filter)",
           "function quickHintHtml" in web_app and "reqLinks" in web_app and "hint-link" in web_app
           and "data-req" in web_app and "$('quickHint').addEventListener('click'" in web_app

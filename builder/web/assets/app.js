@@ -773,7 +773,7 @@
     });
   }
 
-  function resetFilters() {
+  function clearManualFields() {
     $('qFull').value = '';
     $('qType').value = '';
     $('qJob').value = '';
@@ -783,6 +783,21 @@
     $('qReqMin').checked = false;
     $('qDrop').value = '';
     $('qExcludeQuest').checked = false;
+  }
+
+  function resetFilters() {
+    clearManualFields();
+    state.quick = '';
+    syncQuickButtons();
+    runFilter();
+  }
+
+  function clearManualFilters() {
+    clearManualFields();
+    runFilter();
+  }
+
+  function clearQuickFilter() {
     state.quick = '';
     syncQuickButtons();
     runFilter();
@@ -1077,21 +1092,39 @@
       var qf = (META.quickFilters || []).filter(function (f) { return f.id === state.quick; })[0];
       quickLabel = qf ? qf.label : state.quick;
     }
+    var hasQuick = !!state.quick;
     var manual = (state.filterDesc || []).filter(function (d) { return d.indexOf('クイック=') !== 0; });
+    var hasManual = manual.length > 0;
     var html = '<div class="empty-title">該当するアイテムがありません。</div>';
-    if (state.quick && manual.length) {
+    if (hasQuick && hasManual) {
       html += '<div class="empty-note">クイック絞り込み「' + esc(quickLabel) + '」と手動フィルタ（' + esc(manual.join(' ／ ')) +
-        '）は AND で併用されます。どちらかを変えるか、下の「条件クリア」で解除してください。</div>';
-    } else if (state.filterDesc && state.filterDesc.length) {
-      html += '<div class="empty-note">絞り込み条件: ' + esc(state.filterDesc.join(' ／ ')) + '</div>';
+        '）は AND で併用されます。下のボタンで片方ずつ解除できます。</div>';
+    } else if (hasManual) {
+      html += '<div class="empty-note">絞り込み条件: ' + esc(manual.join(' ／ ')) + '</div>';
+    } else if (hasQuick) {
+      html += '<div class="empty-note">クイック絞り込み「' + esc(quickLabel) + '」に一致するアイテムがありません。</div>';
     }
-    if ((state.filterDesc && state.filterDesc.length) || state.quick) {
-      html += '<button type="button" class="empty-clear">条件クリア</button>';
+    var actions = [];
+    if (hasQuick && hasManual) {
+      actions.push('<button type="button" class="empty-clear" data-empty-action="quick">クイックのみ解除</button>');
+      actions.push('<button type="button" class="empty-clear" data-empty-action="manual">詳細条件のみ解除</button>');
+      actions.push('<button type="button" class="empty-clear primary" data-empty-action="all">すべて解除</button>');
+    } else if (hasQuick) {
+      actions.push('<button type="button" class="empty-clear primary" data-empty-action="quick">クイックを解除</button>');
+    } else if (hasManual) {
+      actions.push('<button type="button" class="empty-clear primary" data-empty-action="manual">詳細条件を解除</button>');
     }
+    if (actions.length) html += '<div class="empty-actions">' + actions.join('') + '</div>';
     box.innerHTML = html;
     box.hidden = false;
-    var btn = box.querySelector('.empty-clear');
-    if (btn) btn.addEventListener('click', resetFilters);
+    Array.prototype.forEach.call(box.querySelectorAll('[data-empty-action]'), function (b) {
+      b.addEventListener('click', function () {
+        var act = b.getAttribute('data-empty-action');
+        if (act === 'quick') clearQuickFilter();
+        else if (act === 'manual') clearManualFilters();
+        else resetFilters();
+      });
+    });
   }
 
   function render() {
