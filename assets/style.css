@@ -481,6 +481,7 @@ tr.item-row td.name-cell .limit-badges { margin-top: 3px; }
 }
 .lbadge.lb-expiry { background: #211d12; border-color: #544a2c; color: #d8c68e; }
 .lbadge.lb-quest { background: #1b1726; border-color: #453a5c; color: #c5b1e4; }
+.lbadge.lb-nostack { background: #171c22; border-color: #34495c; color: #a9c6df; }
 .limit-legend {
   display: flex;
   flex-wrap: wrap;

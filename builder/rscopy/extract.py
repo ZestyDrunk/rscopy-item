@@ -22,6 +22,10 @@ SUPPORT_LIKE = {3, 19, 27, 31, 64, 69, 79, 81, 83}
 COSTUME_KIND = 59
 # Kinds that occupy an equipment slot (weapons / armor / accessories / shields / ammo)
 EQUIP_KINDS = (WEAPON_LIKE | ARMOR_LIKE | SUPPORT_LIKE) - {53, 59, 79}
+# Consumable/material item kinds that get a スタック不可 badge when the stack limit is 1:
+# gems(34), potions(35-40), keys(41), portal stones(42), scrolls(43), food/other(44),
+# boosters(45), enhancers(46), magic gems(47), enchant items(51).
+CONSUMABLE_KINDS = frozenset((34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 51))
 ALL_JOB_MASK = (1 << JOB_COUNT) - 1
 
 # Mini-pet feed classification (2019build Client/Red Stone/CItem.cpp getMiniPetFeedType)
@@ -327,6 +331,8 @@ def base_limits(raw: bytes, kind: int) -> List[str]:
     qkey = _u16(raw, 0x90)
     if (qkey & 3) in (0, 1) and (qkey >> 2) != 9999:  # クエスト関連物品
         out.append("quest")
+    if kind in CONSUMABLE_KINDS and _u16(raw, 146) == 1:
+        out.append("nostack")   # 消耗品系でスタック上限1（スタック不可）
     return out
 
 

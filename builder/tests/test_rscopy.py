@@ -308,7 +308,14 @@ def main() -> int:
             lim_counts[k] = lim_counts.get(k, 0) + 1
     check("base restriction flag counts", lim_counts == {
         "trade": 5034, "bank": 3126, "seiren": 41, "rensei": 61, "bunkai": 361,
-        "expiry": 424, "bf": 3, "op": 28, "cosmo": 24, "quest": 1219}, lim_counts)
+        "expiry": 424, "bf": 3, "op": 28, "cosmo": 24, "quest": 1219, "nostack": 514}, lim_counts)
+    check("nostack badge: consumable kinds with stack limit 1 only",
+          items[52].get("limits") == ["nostack"] and items[272].get("limits") == ["nostack"]
+          and "nostack" in (items[4476].get("limits") or []) and "nostack" in (items[3972].get("limits") or [])
+          and "nostack" not in (items[669].get("limits") or [])
+          and "nostack" not in (items[680].get("limits") or [])
+          and "nostack" not in (items[0].get("limits") or []),
+          {i: items[i].get("limits") for i in (52, 272, 4476, 3972, 669, 680, 0)})
     check("base restriction flag examples",
           items[614].get("limits") == ["trade", "bank"]
           and items[12933].get("limits") == ["trade", "bank", "seiren", "bunkai"]
@@ -784,6 +791,8 @@ def main() -> int:
           "LIMIT_BADGE_META" in web_app and "function limitBadgesHtml" in web_app
           and "function limitBadgesBar" in web_app and "有効期限有" in web_app
           and "クエスト" in web_app and "qExcludeQuest" in web_app
+          and "消耗品のうち、重ねて所持できないアイテム" in web_app
+          and "装備品などには表示しません" in web_app
           and "xq" in web_app and "クエスト関連を除く" in web_app
           and 'id="qExcludeQuest"' in web_index and "クエスト関連を除く" in web_index
           and ".lbadge" in web_css and ".limit-badges" in web_css
@@ -810,7 +819,7 @@ def main() -> int:
           and ".limit-legend" in web_css and ".limit-legend-items" in web_css
           and "badge.classList.contains('lbadge')" in web_app
           and ".icon-badge, .lbadge[data-limit]" in web_app
-          and "LIMIT_BADGE_ORDER = ['trade', 'bank', 'seiren', 'rensei', 'bunkai', 'expiry', 'bf', 'op', 'cosmo', 'quest']" in web_app)
+          and "LIMIT_BADGE_ORDER = ['trade', 'bank', 'seiren', 'rensei', 'bunkai', 'expiry', 'bf', 'op', 'cosmo', 'quest', 'nostack']" in web_app)
     check("icon badge hover detail tooltip (user-facing name + meaning only)",
           "function showBadgeTip" in web_app and "function bindBadgeTipEvents" in web_app
           and "data-badge" in web_app and "EXTRA_BADGE_NAMES" in web_app

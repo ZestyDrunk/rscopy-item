@@ -185,9 +185,10 @@
     bf: { t: 'BF強化不可', d: 'ブラックファイヤー装備強化ができないアイテム' },
     op: { t: 'OP強化不可', d: 'オプション強化ができないアイテム' },
     cosmo: { t: '保管箱不可', d: 'コスチューム保管ボックスに入れられないアイテム' },
-    quest: { t: 'クエスト', d: 'クエスト関連物品' }
+    quest: { t: 'クエスト', d: 'クエスト関連物品' },
+    nostack: { t: 'スタック不可', d: '消耗品のうち、重ねて所持できないアイテム（1個まで）。装備品などには表示しません' }
   };
-  var LIMIT_BADGE_ORDER = ['trade', 'bank', 'seiren', 'rensei', 'bunkai', 'expiry', 'bf', 'op', 'cosmo', 'quest'];
+  var LIMIT_BADGE_ORDER = ['trade', 'bank', 'seiren', 'rensei', 'bunkai', 'expiry', 'bf', 'op', 'cosmo', 'quest', 'nostack'];
   function limitBadgeHtml(k) {
     var m = LIMIT_BADGE_META[k];
     if (!m) return '';
