@@ -181,31 +181,27 @@
   // 15 SPECIAL, 16 ABSOLUTE, 17 UNLIMITED, 18 SET, 19 ULTIMATE,
   // 20 N (Nx/非規格), 21 P (costume P/Plus), 22 NT (unused in 2.4)
   var ICON_BADGE_CELL_W = 15, ICON_BADGE_CELL_H = 11, ICON_BADGE_FRAMES = 21, ICON_BADGE_ROWS = 23;
+  var EXTRA_BADGE_NAMES = ['Rank10', 'Rank9', 'Rank8', 'Rank7', 'Rank6', 'Rank5', 'Rank4', 'Rank3', 'Rank2', 'Rank1', '特等', '最上', '至高'];
   var ICON_BADGE_META = {
-    0: { w: 9, h: 9, t: 'レア' },
-    1: { w: 9, h: 9, t: 'ユニーク' },
-    2: { w: 9, h: 9, t: 'スーパーユニーク' },
-    3: { w: 9, h: 9, t: 'クエスト' },
-    4: { w: 15, h: 9, t: 'DX' },
-    5: { w: 13, h: 11, t: 'エクストラ Rank10' },
-    6: { w: 13, h: 11, t: 'エクストラ Rank9' },
-    7: { w: 13, h: 11, t: 'エクストラ Rank8' },
-    8: { w: 13, h: 11, t: 'エクストラ Rank7' },
-    9: { w: 13, h: 11, t: 'エクストラ Rank6' },
-    10: { w: 13, h: 11, t: 'エクストラ Rank5' },
-    11: { w: 13, h: 11, t: 'エクストラ Rank4' },
-    12: { w: 13, h: 11, t: 'エクストラ Rank3' },
-    13: { w: 13, h: 11, t: 'エクストラ Rank2' },
-    14: { w: 13, h: 11, t: 'エクストラ Rank1' },
-    15: { w: 13, h: 11, t: 'エクストラ 特等' },
-    16: { w: 13, h: 11, t: 'エクストラ 最上' },
-    17: { w: 13, h: 11, t: 'エクストラ 至高' },
-    18: { w: 9, h: 9, t: 'セット' },
-    19: { w: 15, h: 9, t: 'ULTIMATE' },
-    20: { w: 13, h: 11, t: 'N（Nx・非規格）' },
-    21: { w: 9, h: 9, t: 'P（コスチューム）' },
-    22: { w: 15, h: 10, t: 'NT' }
+    0: { w: 9, h: 9, t: 'レア', d: 'レア／リトルグッド扱いの装備', c: '接頭辞などインスタンス側の状態で付与されます（ベースアイテムには通常付きません）。' },
+    1: { w: 9, h: 9, t: 'ユニーク', d: '+794 オプション（ユニークオプション）を持つ装備', c: '対象種別で +794 オプションが1つ以上ある場合に表示。ユニーク等級に限らず、Rank-EX などの通常装備にも付きます。' },
+    2: { w: 9, h: 9, t: 'スーパーユニーク', d: 'スーパーユニーク／特殊なコスチューム', c: 'コスチューム亜種 4・5（ステラ系など）に表示。一般的なスーパーユニーク判定はインスタンス依存です。' },
+    3: { w: 9, h: 9, t: 'クエスト', d: 'クエスト・ドロップ関連のアイテム', c: '生レコード +0x90 の値（>>2）が未設定 9999 以外。' },
+    4: { w: 15, h: 9, t: 'DX', d: 'DX 系アイテム', c: '生レコード +0x210 の bit0 が立っている（DX／GDX／XLS／LX など）。ULTIMATE と両方立つ場合は ULTIMATE を優先表示します。' },
+    18: { w: 9, h: 9, t: 'セット', d: 'セット装備', c: 'セット効果を持つ装備。ベースアイテム抽出では通常付与されません。' },
+    19: { w: 15, h: 9, t: 'ULTIMATE', d: 'アルティメット系アイテム', c: '生レコード +0x210 の bit1 が立っている。DX より優先表示されます。' },
+    20: { w: 13, h: 11, t: 'N（Nx・非規格）', d: 'Nx 版アイテムまたは非規格装備', c: '生レコード +0x1eb > 127 かつ +0x28e ≠ 0（Nx・非規格）。' },
+    21: { w: 9, h: 9, t: 'P（コスチューム）', d: 'P／Plus・プラチナ系コスチューム', c: 'コスチュームの亜種コード（生レコード +0x286 & 0xF）が 3 または 19。' },
+    22: { w: 15, h: 10, t: 'NT', d: 'itemType.sad に定義された NT バッジ', c: 'RSCopy 2.4 のアイコン描画コードからは参照が見つからず、現データでは未使用です。' }
   };
+  for (var eb = 0; eb < EXTRA_BADGE_NAMES.length; eb++) {
+    ICON_BADGE_META[5 + eb] = {
+      w: 13, h: 11,
+      t: 'エクストラ ' + EXTRA_BADGE_NAMES[eb],
+      d: 'エクストラグレード「' + EXTRA_BADGE_NAMES[eb] + '」の装備',
+      c: '生レコード +0x1ba（エクストラグレード）= ' + eb + '。'
+    };
+  }
 
   function iconBadgeHtml(pos, idx, scale) {
     var m = ICON_BADGE_META[idx];
@@ -214,7 +210,62 @@
       'background-size:' + (ICON_BADGE_FRAMES * ICON_BADGE_CELL_W * scale) + 'px ' + (ICON_BADGE_ROWS * ICON_BADGE_CELL_H * scale) + 'px;' +
       'background-position-y:' + (-idx * ICON_BADGE_CELL_H * scale) + 'px';
     if (pos === 'br') style += ';right:' + scale + 'px;bottom:' + scale + 'px';
-    return '<span class="icon-badge badge-' + pos + '" style="' + style + '" title="' + esc(m.t) + '" aria-label="' + esc(m.t) + '"></span>';
+    return '<span class="icon-badge badge-' + pos + '" style="' + style + '" data-badge="' + idx + '" role="img" aria-label="' + esc(m.t) + '：' + esc(m.d || '') + '"></span>';
+  }
+
+  // ---------------- badge detail tooltip (hover) ----------------
+  var badgeTipEl = null;
+  function ensureBadgeTip() {
+    if (badgeTipEl) return badgeTipEl;
+    badgeTipEl = document.createElement('div');
+    badgeTipEl.id = 'badgeTip';
+    badgeTipEl.className = 'badge-tip';
+    badgeTipEl.setAttribute('role', 'tooltip');
+    badgeTipEl.hidden = true;
+    document.body.appendChild(badgeTipEl);
+    return badgeTipEl;
+  }
+
+  function showBadgeTip(badge) {
+    var idx = parseInt(badge.getAttribute('data-badge'), 10);
+    var m = ICON_BADGE_META[idx];
+    if (!m) return;
+    var tip = ensureBadgeTip();
+    var s = 2;
+    var iconStyle = 'width:' + (m.w * s) + 'px;height:' + (m.h * s) + 'px;' +
+      'background-size:' + (ICON_BADGE_FRAMES * ICON_BADGE_CELL_W * s) + 'px ' + (ICON_BADGE_ROWS * ICON_BADGE_CELL_H * s) + 'px;' +
+      'background-position:0 ' + (-idx * ICON_BADGE_CELL_H * s) + 'px';
+    tip.innerHTML = '<div class="badge-tip-head"><span class="badge-tip-icon" style="' + iconStyle + '"></span>' +
+      '<span class="badge-tip-name">' + esc(m.t) + '</span></div>' +
+      (m.d ? '<div class="badge-tip-desc">' + esc(m.d) + '</div>' : '') +
+      (m.c ? '<div class="badge-tip-cond"><span class="badge-tip-cond-label">判定</span>' + esc(m.c) + '</div>' : '');
+    tip.hidden = false;
+    var r = badge.getBoundingClientRect();
+    var tw = tip.offsetWidth, th = tip.offsetHeight;
+    var left = r.left + r.width / 2 - tw / 2;
+    left = Math.max(8, Math.min(left, window.innerWidth - tw - 8));
+    var top = r.top - th - 8;
+    if (top < 8) top = r.bottom + 8;
+    if (top + th > window.innerHeight - 8) top = Math.max(8, window.innerHeight - th - 8);
+    tip.style.left = Math.round(left) + 'px';
+    tip.style.top = Math.round(top) + 'px';
+  }
+
+  function hideBadgeTip() {
+    if (badgeTipEl) badgeTipEl.hidden = true;
+  }
+
+  function bindBadgeTipEvents() {
+    document.addEventListener('mouseover', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('.icon-badge') : null;
+      if (b) showBadgeTip(b);
+    });
+    document.addEventListener('mouseout', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('.icon-badge') : null;
+      if (b && !(e.relatedTarget && b.contains(e.relatedTarget))) hideBadgeTip();
+    });
+    window.addEventListener('scroll', hideBadgeTip, true);
+    window.addEventListener('resize', hideBadgeTip);
   }
 
   // ---------------- item icons (sprite sheet from iconItem.smi) ----------------
@@ -473,6 +524,7 @@
     bindItemEvents();
     bindOpsEvents();
     bindModalEvents();
+    bindBadgeTipEvents();
 
     suppressSync = true;
     var initState = applyUrlState();

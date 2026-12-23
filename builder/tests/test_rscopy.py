@@ -633,6 +633,11 @@ def main() -> int:
           and "item-badges.png" in web_css and ".icon-badge" in web_css
           and ".icon-wrap" in web_css and "steps(21)" in web_css
           and "badge-frames-1" in web_css and "prefers-reduced-motion" not in web_css)
+    check("icon badge hover detail tooltip",
+          "function showBadgeTip" in web_app and "function bindBadgeTipEvents" in web_app
+          and "data-badge" in web_app and "EXTRA_BADGE_NAMES" in web_app
+          and "badge-tip" in web_app and ".badge-tip" in web_css
+          and ".badge-tip-icon" in web_css and "cursor: help" in web_css)
 
     print("\n%s" % ("ALL OK" if not failures else "FAILED: " + ", ".join(failures)))
     return 0 if not failures else 1

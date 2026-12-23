@@ -340,6 +340,7 @@ tr.item-row td.name-cell .icon-wrap { margin-right: 7px; vertical-align: middle;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   pointer-events: auto;
+  cursor: help;
   animation: badge-frames-1 1.75s steps(21) infinite;
 }
 .icon-wrap-2 .icon-badge { animation-name: badge-frames-2; }
@@ -354,6 +355,42 @@ tr.item-row td.name-cell .icon-wrap { margin-right: 7px; vertical-align: middle;
   from { background-position-x: 0; }
   to { background-position-x: -630px; }
 }
+
+/* ---------- icon badge detail tooltip ---------- */
+.badge-tip {
+  position: fixed;
+  z-index: 400;
+  max-width: min(340px, calc(100vw - 16px));
+  padding: 9px 12px 10px;
+  background: linear-gradient(180deg, #08080a 0%, #050506 55%, #090807 100%);
+  color: #ffffff;
+  border-radius: 3px;
+  font-size: 12px;
+  line-height: 1.55;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 2px #a8874d,
+    0 0 0 3px #4a3b22,
+    0 0 0 6px #0a0908,
+    0 0 0 7px #6c5630,
+    0 12px 30px rgba(0, 0, 0, 0.75),
+    inset 0 0 24px rgba(201, 164, 92, 0.06);
+}
+.badge-tip[hidden] { display: none; }
+.badge-tip-head { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; }
+.badge-tip-icon {
+  display: block;
+  flex: 0 0 auto;
+  background-image: url(item-badges.png);
+  background-repeat: no-repeat;
+  background-position-x: 0;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.badge-tip-name { color: var(--g-ltcyan); font-size: 13px; font-weight: 800; letter-spacing: 0.03em; text-shadow: 0 0 8px rgba(0, 255, 255, 0.18); }
+.badge-tip-desc { color: #ffffff; }
+.badge-tip-cond { margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(201, 164, 92, 0.28); color: #b8ad97; font-size: 11px; }
+.badge-tip-cond-label { display: inline-block; margin-right: 5px; color: var(--gold-bright); font-weight: 700; }
 
 /* ---------- badges ---------- */
 .gbadge {
