@@ -389,8 +389,6 @@ tr.item-row td.name-cell .icon-wrap { margin-right: 7px; vertical-align: middle;
 }
 .badge-tip-name { color: var(--g-ltcyan); font-size: 13px; font-weight: 800; letter-spacing: 0.03em; text-shadow: 0 0 8px rgba(0, 255, 255, 0.18); }
 .badge-tip-desc { color: #ffffff; }
-.badge-tip-cond { margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(201, 164, 92, 0.28); color: #b8ad97; font-size: 11px; }
-.badge-tip-cond-label { display: inline-block; margin-right: 5px; color: var(--gold-bright); font-weight: 700; }
 
 /* ---------- badges ---------- */
 .gbadge {

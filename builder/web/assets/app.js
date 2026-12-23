@@ -183,23 +183,22 @@
   var ICON_BADGE_CELL_W = 15, ICON_BADGE_CELL_H = 11, ICON_BADGE_FRAMES = 21, ICON_BADGE_ROWS = 23;
   var EXTRA_BADGE_NAMES = ['Rank10', 'Rank9', 'Rank8', 'Rank7', 'Rank6', 'Rank5', 'Rank4', 'Rank3', 'Rank2', 'Rank1', '特等', '最上', '至高'];
   var ICON_BADGE_META = {
-    0: { w: 9, h: 9, t: 'レア', d: 'レア／リトルグッド扱いの装備', c: '接頭辞などインスタンス側の状態で付与されます（ベースアイテムには通常付きません）。' },
-    1: { w: 9, h: 9, t: 'ユニーク', d: '+794 オプション（ユニークオプション）を持つ装備', c: '対象種別で +794 オプションが1つ以上ある場合に表示。ユニーク等級に限らず、Rank-EX などの通常装備にも付きます。' },
-    2: { w: 9, h: 9, t: 'スーパーユニーク', d: 'スーパーユニーク／特殊なコスチューム', c: 'コスチューム亜種 4・5（ステラ系など）に表示。一般的なスーパーユニーク判定はインスタンス依存です。' },
-    3: { w: 9, h: 9, t: 'クエスト', d: 'クエスト・ドロップ関連のアイテム', c: '生レコード +0x90 の値（>>2）が未設定 9999 以外。' },
-    4: { w: 15, h: 9, t: 'DX', d: 'DX 系アイテム', c: '生レコード +0x210 の bit0 が立っている（DX／GDX／XLS／LX など）。ULTIMATE と両方立つ場合は ULTIMATE を優先表示します。' },
-    18: { w: 9, h: 9, t: 'セット', d: 'セット装備', c: 'セット効果を持つ装備。ベースアイテム抽出では通常付与されません。' },
-    19: { w: 15, h: 9, t: 'ULTIMATE', d: 'アルティメット系アイテム', c: '生レコード +0x210 の bit1 が立っている。DX より優先表示されます。' },
-    20: { w: 13, h: 11, t: 'N（Nx・非規格）', d: 'Nx 版アイテムまたは非規格装備', c: '生レコード +0x1eb > 127 かつ +0x28e ≠ 0（Nx・非規格）。' },
-    21: { w: 9, h: 9, t: 'P（コスチューム）', d: 'P／Plus・プラチナ系コスチューム', c: 'コスチュームの亜種コード（生レコード +0x286 & 0xF）が 3 または 19。' },
-    22: { w: 15, h: 10, t: 'NT', d: 'itemType.sad に定義された NT バッジ', c: 'RSCopy 2.4 のアイコン描画コードからは参照が見つからず、現データでは未使用です。' }
+    0: { w: 9, h: 9, t: 'レア', d: 'レア／リトルグッド扱いの装備' },
+    1: { w: 9, h: 9, t: 'ユニーク', d: '+794 オプション（ユニークオプション）を持つ装備' },
+    2: { w: 9, h: 9, t: 'スーパーユニーク', d: 'スーパーユニーク／特殊なコスチューム' },
+    3: { w: 9, h: 9, t: 'クエスト', d: 'クエスト・ドロップ関連のアイテム' },
+    4: { w: 15, h: 9, t: 'DX', d: 'DX 系アイテム' },
+    18: { w: 9, h: 9, t: 'セット', d: 'セット装備' },
+    19: { w: 15, h: 9, t: 'ULTIMATE', d: 'アルティメット系アイテム' },
+    20: { w: 13, h: 11, t: 'N（Nx・非規格）', d: 'Nx 版アイテムまたは非規格装備' },
+    21: { w: 9, h: 9, t: 'P（コスチューム）', d: 'P／Plus・プラチナ系コスチューム' },
+    22: { w: 15, h: 10, t: 'NT', d: '現在のデータでは使用されていないバッジ' }
   };
   for (var eb = 0; eb < EXTRA_BADGE_NAMES.length; eb++) {
     ICON_BADGE_META[5 + eb] = {
       w: 13, h: 11,
       t: 'エクストラ ' + EXTRA_BADGE_NAMES[eb],
-      d: 'エクストラグレード「' + EXTRA_BADGE_NAMES[eb] + '」の装備',
-      c: '生レコード +0x1ba（エクストラグレード）= ' + eb + '。'
+      d: 'エクストラグレード「' + EXTRA_BADGE_NAMES[eb] + '」の装備'
     };
   }
 
@@ -237,8 +236,7 @@
       'background-position:0 ' + (-idx * ICON_BADGE_CELL_H * s) + 'px';
     tip.innerHTML = '<div class="badge-tip-head"><span class="badge-tip-icon" style="' + iconStyle + '"></span>' +
       '<span class="badge-tip-name">' + esc(m.t) + '</span></div>' +
-      (m.d ? '<div class="badge-tip-desc">' + esc(m.d) + '</div>' : '') +
-      (m.c ? '<div class="badge-tip-cond"><span class="badge-tip-cond-label">判定</span>' + esc(m.c) + '</div>' : '');
+      (m.d ? '<div class="badge-tip-desc">' + esc(m.d) + '</div>' : '');
     tip.hidden = false;
     var r = badge.getBoundingClientRect();
     var tw = tip.offsetWidth, th = tip.offsetHeight;
