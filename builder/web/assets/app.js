@@ -20,7 +20,8 @@
   }
 
   function dropLabel(v) {
-    return (v === 9999 || v === 0) ? '-' : String(v);
+    // Show the raw DropLv value as stored (including 9999); never substitute '-'.
+    return (v == null) ? '-' : String(v);
   }
 
   // ---------------- game text colours (RSCopy 2.4 palette) ----------------

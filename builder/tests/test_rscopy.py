@@ -584,6 +584,9 @@ def main() -> int:
           'id="btnCopyUrl"' in web_index
           and "function readUrlParams" in web_app and "function currentUrlParams" in web_app
           and "function writeUrlState" in web_app and "function applyUrlState" in web_app)
+    check("DropLv shows raw value (no 9999/0 -> '-' replacement)",
+          "function dropLabel" in web_app
+          and "(v === 9999 || v === 0) ? '-'" not in web_app)
     check("BFU 3-way compare UI functions",
           "function compareThreeHtml" in web_app and "function openBfuCompare" in web_app
           and "function bfuBoxHtml" in web_app and "data-bfu3" in web_app
