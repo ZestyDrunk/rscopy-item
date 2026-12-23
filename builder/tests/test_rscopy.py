@@ -551,7 +551,7 @@ def main() -> int:
     lv775_def = next((f for f in qf if f["id"] == "lv775"), {})
     check("775 quick filter title/hint (req775 band, 775UMU link hint)",
           lv775_def.get("label") == "775" and "775UMU以外も含む" in lv775_def.get("title", "")
-          and lv775_def.get("hint") == "775UMUのみ表示するには、DropLv775 を押してください（DXU・ドロップ無しを除外）"
+          and lv775_def.get("hint") == "775UMUのみ表示するには、このDropLv775ボタンを押してください（DXU・ドロップ無しを除外）"
           and lv775_def.get("dropLinks") == [775], lv775_def)
 
     def qcount(qid):
