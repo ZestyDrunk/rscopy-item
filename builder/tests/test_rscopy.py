@@ -477,7 +477,7 @@ def main() -> int:
     check("quick filter counts",
           (qcount("bfu"), qcount("nx"), qcount("lv775"), qcount("lv800"), qcount("lv900"), qcount("lv1000"),
            qcount("lv1100"), qcount("lv1250"), qcount("lv1500"), qcount("hikikaku"))
-          == (34, 1545, 103, 87, 76, 118, 72, 62, 13, 204),
+          == (34, 1545, 79, 87, 76, 118, 72, 62, 13, 204),
           (qcount("bfu"), qcount("nx"), qcount("lv775"), qcount("lv800"), qcount("lv900"), qcount("lv1000"),
            qcount("lv1100"), qcount("lv1250"), qcount("lv1500"), qcount("hikikaku")))
     check("quick filters are mutually exclusive (no item in two buttons)",
@@ -490,6 +490,12 @@ def main() -> int:
     check("775UMU is not BFU",
           "lv775" in items[9122].get("q", []) and "bfu" not in items[9122].get("q", []) and items[9122]["name"] == "巨神の甲冑",
           items[9122].get("q"))
+    check("775UMU bucket = req775 & DropLv775 (excludes DXU 3070/6254 and non-drop 10242/10244)",
+          all("lv775" not in items[sid].get("q", []) for sid in (3070, 6254, 10242, 10244))
+          and all("lv775" in items[sid].get("q", []) for sid in (9122, 13859, 13720))
+          and all(it.get("drop") == 775 for it in res.items if "lv775" in (it.get("q") or []))
+          and all(it["req"] == 775 for it in res.items if "lv775" in (it.get("q") or [])),
+          [(sid, items[sid].get("drop"), items[sid].get("q")) for sid in (3070, 6254, 10242, 10244)])
     check("relics moved from lv800 to BFU; relic Nx only in nx",
           items[8775].get("q") == ["bfu"]
           and items[8776].get("q") == ["nx"]
