@@ -700,6 +700,11 @@ def main() -> int:
           and web_index.index('id="qExcludeQuest"') < web_index.index('id="pageSize"')
           and 'class="field-view-group"' in web_index
           and ".field-view-group { display: flex; gap: 14px; align-items: flex-end; margin-left: auto; flex-wrap: wrap; }" in web_css)
+    check("quest exclude checkbox sits at right end of quick filters row",
+          web_index.index('id="quickButtons"') < web_index.index('id="qExcludeQuest"')
+          and web_index.index('id="qExcludeQuest"') < web_index.index('class="field-view-group"')
+          and 'class="check quick-exclude"' in web_index
+          and ".quick-row .quick-exclude" in web_css)
     check("tab switcher moved into header center (docked tab look, not sticky)",
           web_index.count('class="main-tabs"') == 1
           and 'class="main-tabs"' in web_index.split('<header class="site-header">')[1].split('</header>')[0]
