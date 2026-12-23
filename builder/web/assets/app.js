@@ -1120,9 +1120,12 @@
     (links || []).forEach(function (n) {
       var active = isUmu ? !!state.umu : (state.quick === 'hikikaku' && state.hreq != null && Number(state.hreq) === Number(n));
       var tip = isUmu ? '775UMUのみ表示（DXU・ドロップ無しを除外）' : ('非規格かつ要求Lv ' + n + ' で絞り込む');
+      var label = isUmu ? ('DropLv' + n) : String(n);
       var btn = '<button type="button" class="hint-link' + (active ? ' active' : '') + '" data-req="' + n + '"' +
-        ' title="' + tip + (active ? '（クリックで解除）' : '') + '">' + n + '</button>';
-      var re = new RegExp('(^|[^0-9A-Za-z])' + n + '(?=$|[^0-9A-Za-z])');
+        ' title="' + tip + (active ? '（クリックで解除）' : '') + '">' + esc(label) + '</button>';
+      var re = isUmu
+        ? new RegExp('(^|[^0-9A-Za-z])DropLv' + n + '(?=$|[^0-9A-Za-z])')
+        : new RegExp('(^|[^0-9A-Za-z])' + n + '(?=$|[^0-9A-Za-z])');
       html = html.replace(re, function (m, pre) { return pre + btn; });
     });
     return html;

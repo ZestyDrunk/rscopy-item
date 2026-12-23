@@ -551,7 +551,7 @@ def main() -> int:
     lv775_def = next((f for f in qf if f["id"] == "lv775"), {})
     check("775 quick filter title/hint (req775 band, 775UMU link hint)",
           lv775_def.get("label") == "775" and "775UMU以外も含む" in lv775_def.get("title", "")
-          and lv775_def.get("hint") == "775UMUのみ表示するには、775 を押してください（DXU・ドロップ無しを除外）"
+          and lv775_def.get("hint") == "775UMUのみ表示するには、DropLv775 を押してください（DXU・ドロップ無しを除外）"
           and lv775_def.get("dropLinks") == [775], lv775_def)
 
     def qcount(qid):
@@ -715,7 +715,9 @@ def main() -> int:
           and "'775UMUのみ表示（DXU・ドロップ無しを除外）'" in web_app
           and "if (state.quick !== 'lv775') state.umu = false;" in web_app
           and "?(?=$|[^0-9A-Za-z])" not in web_app
-          and "'(^|[^0-9A-Za-z])' + n + '(?=$|[^0-9A-Za-z])'" in web_app)
+          and "'(^|[^0-9A-Za-z])' + n + '(?=$|[^0-9A-Za-z])'" in web_app
+          and "var label = isUmu ? ('DropLv' + n) : String(n);" in web_app
+          and "'(^|[^0-9A-Za-z])DropLv' + n + '(?=$|[^0-9A-Za-z])'" in web_app)
     check("filter clear button placed top-left of filter card",
           web_index.index('id="btnReset"') < web_index.index('id="qFull"')
           and ".field-actions { margin-left: 0; }" in web_css

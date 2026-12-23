@@ -62,7 +62,7 @@ EXCLUDED_ITEM_TAGS = frozenset((
 _ITEM_TAG_RE = re.compile(r"\[([^\]]+)\]")
 QUICK_FILTERS = [
     {"id": "lv775", "label": "775", "title": "要求Lv 775（775UMU以外も含む）",
-     "hint": "775UMUのみ表示するには、775 を押してください（DXU・ドロップ無しを除外）",
+     "hint": "775UMUのみ表示するには、DropLv775 を押してください（DXU・ドロップ無しを除外）",
      "dropLinks": [775]},
     {"id": "bfu", "label": "BFU", "title": "ブラックファイヤーユニーク＋[遺物]（ノーマル17・遺物17）※3種比較は遺物Nxも含む"},
     {"id": "lv800", "label": "800", "title": "要求Lv 800"},
