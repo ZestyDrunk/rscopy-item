@@ -123,6 +123,12 @@ class Localizer:
         v = self._ja_cat(22, code) or self._llt(22, code)
         return v
 
+    def builtin_effect_template(self, code: int) -> Optional[str]:
+        """textData.dat table template (LLT pack 23) for +794 unique-option codes
+        that bypass the remap table (RSCopy FUN_1402cb900 -> FUN_1402cac70 -> FUN_1403fa770)."""
+        v = self._ja_cat(23, code) or self._llt(23, code)
+        return v
+
     def effect_line(self, code: int, values: List[int]) -> str:
         tmpl = self.effect_template(code)
         if tmpl:

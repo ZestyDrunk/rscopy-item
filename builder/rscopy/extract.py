@@ -105,7 +105,7 @@ SKIPPED_UNIQUE_CODES = (0xAB,) + tuple(range(0x426, 0x42E))
 
 
 def resolve_unique_template(code: int) -> int:
-    """Map a 2.4 unique-option effect code to its template id (FUN_140285c70)."""
+    """Map a 2.4 unique-option effect code to its template id (FUN_1402cb900)."""
     if code in (0x24, 0x25):      # 36 / 37: client bypasses the remap table
         return code
     if code < 0x16F:
@@ -113,6 +113,24 @@ def resolve_unique_template(code: int) -> int:
         if mapped >= 0:
             return mapped
     return code
+
+
+def uses_builtin_unique_template(code: int) -> bool:
+    """True when RSCopy 2.4 reads the textData.dat table (LLT pack 23) for this code.
+
+    FUN_1402cb900 dispatch:
+    * codes 36/37 (0x24/0x25) bypass the remap table;
+    * codes < 0x16f whose UNIQUE_REMAP entry is -1 (and 36/37) search the
+      textData.dat table (367 entries, code == index) and localise the entry
+      via LLT pack 23 (FUN_1403fa770);
+    * remapped codes and codes >= 0x16f use LLT pack 22
+      (FUN_1402ca7c0 -> FUN_1402cab60 -> FUN_1400987c0).
+    """
+    if code >= 0x16F:
+        return False
+    if code in (0x24, 0x25):
+        return True
+    return UNIQUE_REMAP[code] < 0
 
 UNIQUE_ARRAY_OFF = 794      # 12 slots x 34 bytes (effect u16 + 8 x int32) - what the 2.4 client reads
 UNIQUE_SLOTS = 12
@@ -413,15 +431,21 @@ def _build_item_sections(rec: itemdb.ItemRecord, loc: Localizer) -> Tuple[List[L
             eff_lines.append(s)
 
     # ---- +794 option array (12 slots; copied to runtime +198 by the loader) ----
-    # 2.4 の効果コードはクライアント側でテンプレート ID へ読み替えられる
-    # （FUN_140285c70 / DAT_14061b730）。生コードに pack 22 を引くと別効果になる。
+    # 2.4 の効果コードはクライアント側でテンプレートを切り替える（FUN_1402cb900）:
+    #   * リマップあり／0x16F 以上 -> リマップ先（または生コード）の LLT pack 22
+    #   * 36/37 と リマップ -1 のコード -> textData.dat 表（コード==添字）→ LLT pack 23
+    # 生コードに pack 22 を引くと別効果になる（例: code 167 は pack22=ギルドのレベル、
+    # 実際は pack23=風ダメージ [0]~[1]）。
     uni_lines: List[str] = []
     uni_raw: Dict[int, str] = {}
     for effect, values in read_unique_slots(raw):
         if effect in SKIPPED_UNIQUE_CODES:
             continue
-        tmpl_id = resolve_unique_template(effect)
-        tmpl = loc.effect_template(tmpl_id)
+        if uses_builtin_unique_template(effect):
+            tmpl = loc.builtin_effect_template(effect)
+        else:
+            tmpl_id = resolve_unique_template(effect)
+            tmpl = loc.effect_template(tmpl_id)
         if tmpl:
             formatted = textfmt.format_template_unique(tmpl, values, effect)
             if formatted is None:

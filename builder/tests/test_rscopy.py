@@ -245,22 +245,41 @@ def main() -> int:
           opt_lines(items, 10702) == [
               "物理攻撃力増加 300％", "攻撃速度増加 20％", "敵物理致命打抵抗 (％) 減少 15％",
               "物理致命打確率(％) +20％", "物理ダブルクリティカルダメージ増加 3％", "物理命中率 +12％",
-              "大地属性追加ダメージ +2000"],
+              "闇ダメージ 2000~2500"],
           opt_lines(items, 10702))
     check("item 10101 ドワーフの産物 unique options",
           opt_lines(items, 10101) == [
               "防御力増加 120％", "物理致命打確率(％) +25％", "敵物理致命打抵抗 (％) 減少 5％",
-              "物理致命打ダメージ増加20％", "運 +1/レベル 4", "CPを最大に維持 30秒"],
+              "物理致命打ダメージ増加20％", "運 +1/レベル 4", "減少限界CP +30"],
           opt_lines(items, 10101))
     check("item 280 必勝バンダナ unique options",
           opt_lines(items, 280) == [
-              "防御力 +1", "防御力増加 5％", "集中力 +20", "CPを最大に維持 2秒", "全スキルレベル +1"],
+              "防御力 +1", "防御力増加 5％", "集中力 +20", "減少限界CP +2", "全スキルレベル +1"],
           opt_lines(items, 280))
     check("item 5279 ブルーベルベット[Nx] unique options",
           opt_lines(items, 5279) == [
-              "運 +140", "状態異常の中和 340％", "水属性攻撃力増加 37％", "力 +1/レベル 6",
+              "運 +140", "カリスマ固定 340", "水属性攻撃力増加 37％", "力 +1/レベル 6",
               "知識 +1/レベル 2", "物理攻撃力増加 25％"],
           opt_lines(items, 5279))
+    # Unmapped codes (< 0x16F with remap -1, and 36/37) use the textData.dat
+    # table + LLT pack 23, not LLT pack 22 (FUN_1402cb900 -> FUN_1402cac70 ->
+    # FUN_1403fa770 -> FUN_1400a46b0(0x17 /* pack 23 */, index, 0)).
+    check("unique option textData/pack23 path: オルクリスト 風ダメージ",
+          extract_mod.uses_builtin_unique_template(46) and extract_mod.uses_builtin_unique_template(167)
+          and extract_mod.uses_builtin_unique_template(36) and extract_mod.uses_builtin_unique_template(37)
+          and not extract_mod.uses_builtin_unique_template(0) and not extract_mod.uses_builtin_unique_template(1051)
+          and opt_lines(items, 372) == ["力 +10", "物理攻撃力増加 50％", "風ダメージ 16~29"]
+          and opt_lines(items, 5004) == ["力 +100", "物理攻撃力増加 70％", "風ダメージ 325~429"],
+          (opt_lines(items, 372), opt_lines(items, 5004)))
+    check("unique option textData/pack23 path: インフィニティブレード1 風ダメージ 50~50",
+          opt_lines(items, 3845) == [
+              "物理攻撃力増加 60％", "物理致命打確率(％) +4％", "物理命中率 +2％",
+              "力 +50", "風ダメージ 50~50"],
+          opt_lines(items, 3845))
+    check("unique option textData/pack23 path: code 36/37 bypass remap",
+          "ターゲットの回避率補正値 無視" in opt_lines(items, 285)
+          and opt_lines(items, 285)[-1] == "ターゲットの回避率補正値 無視",
+          opt_lines(items, 285))
     # RSCopy 2.4 quirks on newer templates (no official-JP ad-hoc rewriting)
     check("item 12824 孤独な名誉: [damage_type] line omitted by client",
           opt_lines(items, 12824) == ["物理強打確率(％) +30％", "最大HP増加 40％", "大地属性抵抗(％) +30％"],
@@ -274,8 +293,10 @@ def main() -> int:
     check("item 12836 オーバーフロー: RSCopy atoi-like parsing",
           opt_lines(items, 12836) == ["範囲攻撃の範囲を 1M ほど 0", "物理攻撃力増加 70％", "魔法攻撃力増加 50％", "移動速度増加 20％"],
           opt_lines(items, 12836))
-    check("item 12826 ワイズチョイス: RSCopy LLT id=366 text kept",
-          "封印されし力を解放" in opt_lines(items, 12826),
+    check("item 12826 ワイズチョイス: code 366 uses textData/pack23 template",
+          opt_lines(items, 12826) == [
+              "魔法致命打発動確率 50％減少", "魔法致命打ダメージ増加 15％",
+              "CP獲得量増加 30％", "水属性抵抗(％) +30％"],
           opt_lines(items, 12826))
     check("no unresolved bracket placeholders in +794 options",
           all("[" not in l and "]" not in l for it in res.items for l in opt_lines(items, it["id"])))
@@ -379,7 +400,7 @@ def main() -> int:
     check("item 4911 Nx base", items[4911].get("nxBase") == 280 and items[4911]["req"] == 180)
     check("item 4911 Nx unique values",
           opt_lines(items, 4911) == [
-              "防御力 +3", "防御力増加 10％", "集中力 +20", "CPを最大に維持 6秒", "全スキルレベル +2"]
+              "防御力 +3", "防御力増加 10％", "集中力 +20", "減少限界CP +6", "全スキルレベル +2"]
           and items[4911]["dropCoef"] == 110 and section(items, 4911, "要求能力値") == ["レベル: 180"],
           (opt_lines(items, 4911), items[4911].get("dropCoef"), section(items, 4911, "要求能力値")))
     check("item 10703 Nx base", items[10703].get("nxBase") == 10702)
@@ -592,7 +613,7 @@ def main() -> int:
                     return False
         return True
     check("LLT colour tags preserved on effect lines (mapped to merged sections)",
-          colored_lines == 784 and colored_refs_valid()
+          colored_lines == 734 and colored_refs_valid()
           and any("<c:LTYELLOW>40％" in v for v in (items[169].get("colored") or {}).values())
           and "ダメージリターン 40％" in section(items, 169, "基本情報"),
           (colored_lines, items[169].get("colored")))
