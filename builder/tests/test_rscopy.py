@@ -549,10 +549,10 @@ def main() -> int:
           and "1750" in hk_def.get("hint", "") and hk_def.get("reqLinks") == [1250, 1500, 1750]
           and "数字をクリック" in hk_def.get("hint", ""), hk_def)
     lv775_def = next((f for f in qf if f["id"] == "lv775"), {})
-    check("775 quick filter title/hint (req775 band, 775UMU hint)",
+    check("775 quick filter title/hint (req775 band, 775UMU link hint)",
           lv775_def.get("label") == "775" and "775UMU以外も含む" in lv775_def.get("title", "")
-          and "DropLv" in lv775_def.get("hint", "") and "775" in lv775_def.get("hint", "")
-          and "DXU" in lv775_def.get("hint", ""), lv775_def)
+          and lv775_def.get("hint") == "775UMUのみ表示するには、775 を押してください（DXU・ドロップ無しを除外）"
+          and lv775_def.get("dropLinks") == [775], lv775_def)
 
     def qcount(qid):
         return sum(1 for it in res.items if qid in (it.get("q") or []))
@@ -705,6 +705,17 @@ def main() -> int:
           and "already ? '' : lv" not in web_app
           and "$('qReq').value = already" not in web_app
           and ".quick-hint .hint-link" in web_css and ".quick-hint .hint-link.active" in web_css)
+    check("775UMU hint link filters without writing DropLv input (umu state)",
+          "umi" not in web_app and "state.umu = !state.umu;" in web_app
+          and "if (state.quick === 'lv775') state.umu = !state.umu;" in web_app
+          and "var umu = (quick === 'lv775') ? !!state.umu : false;" in web_app
+          and "if (umu && it.drop !== 775) return false;" in web_app
+          and "if (state.quick === 'lv775' && state.umu) add('umu', '1');" in web_app
+          and "qf.reqLinks || qf.dropLinks" in web_app
+          and "'775UMUのみ表示（DXU・ドロップ無しを除外）'" in web_app
+          and "if (state.quick !== 'lv775') state.umu = false;" in web_app
+          and "?(?=$|[^0-9A-Za-z])" not in web_app
+          and "'(^|[^0-9A-Za-z])' + n + '(?=$|[^0-9A-Za-z])'" in web_app)
     check("filter clear button placed top-left of filter card",
           web_index.index('id="btnReset"') < web_index.index('id="qFull"')
           and ".field-actions { margin-left: 0; }" in web_css

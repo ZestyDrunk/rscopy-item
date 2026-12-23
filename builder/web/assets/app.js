@@ -411,7 +411,7 @@
     items: [], byId: {}, filtered: [],
     page: 1, pageSize: 50, view: 'list', tab: 'item',
     sort: { key: 'id', asc: true },
-    quick: '', limit: '', hreq: null, modalId: null, compare: null, bfuCompare: null, filterDesc: []
+    quick: '', limit: '', hreq: null, umu: false, modalId: null, compare: null, bfuCompare: null, filterDesc: []
   };
   var opsState = { all: [], filtered: [], page: 1, pageSize: 50, view: 'table' };
   var suppressSync = false;
@@ -463,6 +463,7 @@
     if (state.limit) add('lim', state.limit);
     if (state.quick) add('quick', state.quick);
     if (state.quick === 'hikikaku' && state.hreq != null) add('hreq', state.hreq);
+    if (state.quick === 'lv775' && state.umu) add('umu', '1');
     if (state.view !== 'list') add('view', state.view);
     if (state.sort.key !== 'id' || !state.sort.asc) {
       add('sort', state.sort.key);
@@ -546,6 +547,15 @@
         state.hreq = parseInt(p.req, 10);
         $('qReq').value = '';
         $('qReqMin').checked = false;
+      }
+    }
+    state.umu = false;
+    if (state.quick === 'lv775') {
+      if (p.umu === '1') state.umu = true;
+      else if (p.drop === '775') {
+        // 旧共有URL（?quick=lv775&drop=775）は775UMU条件として扱い、DropLv欄には入れない
+        state.umu = true;
+        $('qDrop').value = '';
       }
     }
     syncQuickButtons();
@@ -744,6 +754,7 @@
   function setQuickFilter(id) {
     state.quick = (state.quick === id) ? '' : id;
     if (state.quick !== 'hikikaku') state.hreq = null;
+    if (state.quick !== 'lv775') state.umu = false;
     syncQuickButtons();
     runFilter();
   }
@@ -782,7 +793,8 @@
       var b = e.target && e.target.closest ? e.target.closest('button[data-req]') : null;
       if (!b) return;
       var lv = parseInt(b.getAttribute('data-req'), 10);
-      state.hreq = (state.hreq === lv) ? null : lv;
+      if (state.quick === 'lv775') state.umu = !state.umu;
+      else state.hreq = (state.hreq === lv) ? null : lv;
       runFilter();
     });
 
@@ -827,6 +839,7 @@
     clearManualFields();
     state.quick = '';
     state.hreq = null;
+    state.umu = false;
     syncQuickButtons();
     runFilter();
   }
@@ -839,6 +852,7 @@
   function clearQuickFilter() {
     state.quick = '';
     state.hreq = null;
+    state.umu = false;
     syncQuickButtons();
     runFilter();
   }
@@ -870,6 +884,7 @@
     var qDrop = qDropRaw === '' ? null : parseInt(qDropRaw, 10);
     var quick = state.quick;
     var hreq = (quick === 'hikikaku') ? state.hreq : null;
+    var umu = (quick === 'lv775') ? !!state.umu : false;
     var limit = state.limit;
     var qJobAll = $('qJobAll').checked;
     var qExcludeQuest = $('qExcludeQuest').checked;
@@ -900,6 +915,7 @@
         if (!it.q.length || it.q.indexOf(quick) === -1) return false;
       }
       if (hreq != null && it.req !== hreq) return false;
+      if (umu && it.drop !== 775) return false;
       return true;
     });
     // 適用中の絞り込みを stats バーに表示するための説明
@@ -913,6 +929,7 @@
     if (qExcludeQuest) desc.push('クエスト関連を除く');
     if (limit) desc.push('制限=' + (LIMIT_BADGE_META[limit] ? LIMIT_BADGE_META[limit].t : limit));
     if (hreq != null) desc.push('要求Lv=' + hreq);
+    if (umu) desc.push('DropLv=775');
     if (quick) {
       var qf = (META.quickFilters || []).filter(function (f) { return f.id === quick; })[0];
       desc.push('クイック=' + (qf ? qf.label : quick));
@@ -1099,11 +1116,13 @@
   // Hint text with clickable requirement-level links (e.g. 非規格: 1250 / 1500 / 1750).
   function quickHintHtml(hint, links) {
     var html = esc(hint);
+    var isUmu = state.quick === 'lv775';
     (links || []).forEach(function (n) {
-      var active = state.quick === 'hikikaku' && state.hreq != null && Number(state.hreq) === Number(n);
+      var active = isUmu ? !!state.umu : (state.quick === 'hikikaku' && state.hreq != null && Number(state.hreq) === Number(n));
+      var tip = isUmu ? '775UMUのみ表示（DXU・ドロップ無しを除外）' : ('非規格かつ要求Lv ' + n + ' で絞り込む');
       var btn = '<button type="button" class="hint-link' + (active ? ' active' : '') + '" data-req="' + n + '"' +
-        ' title="非規格かつ要求Lv ' + n + ' で絞り込む' + (active ? '（クリックで解除）' : '') + '">' + n + '</button>';
-      var re = new RegExp('(^|[^0-9])' + n + '(?=$|[^0-9])');
+        ' title="' + tip + (active ? '（クリックで解除）' : '') + '">' + n + '</button>';
+      var re = new RegExp('(^|[^0-9A-Za-z])' + n + '(?=$|[^0-9A-Za-z])');
       html = html.replace(re, function (m, pre) { return pre + btn; });
     });
     return html;
@@ -1115,7 +1134,7 @@
     var hint = '', links = null;
     if (state.quick) {
       var qf = (META.quickFilters || []).filter(function (f) { return f.id === state.quick; })[0];
-      if (qf && qf.hint) { hint = qf.hint; links = qf.reqLinks || null; }
+      if (qf && qf.hint) { hint = qf.hint; links = qf.reqLinks || qf.dropLinks || null; }
     }
     if (hint) {
       el.innerHTML = links ? quickHintHtml(hint, links) : esc(hint);
@@ -1138,7 +1157,10 @@
     }
     var hasQuick = !!state.quick;
     var hreqDesc = (state.quick === 'hikikaku' && state.hreq != null) ? ('要求Lv=' + state.hreq) : null;
-    var manual = (state.filterDesc || []).filter(function (d) { return d.indexOf('クイック=') !== 0 && d !== hreqDesc; });
+    var umuDesc = (state.quick === 'lv775' && state.umu) ? 'DropLv=775' : null;
+    var manual = (state.filterDesc || []).filter(function (d) {
+      return d.indexOf('クイック=') !== 0 && d !== hreqDesc && d !== umuDesc;
+    });
     var hasManual = $('qFull').value.trim() !== '' || $('qType').value !== '' || $('qJob').value !== '' ||
       $('qGender').value !== '' || $('qReq').value.trim() !== '' || $('qDrop').value.trim() !== '' ||
       $('qExcludeQuest').checked || !!state.limit;
