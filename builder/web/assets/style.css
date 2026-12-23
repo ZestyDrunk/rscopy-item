@@ -502,12 +502,12 @@ tr.detail-row td { padding: 8px 14px 16px 30px; border-bottom: 1px solid var(--g
 .nx-diff-list { margin: 0; padding-left: 0; list-style: none; }
 .nx-diff-list li { margin: 1px 0; }
 .nx-diff-list .nx-sec { font-weight: 700; color: var(--g-ltcyan); font-size: 12px; margin-top: 4px; }
-.nx-diff-list .nx-del { color: #ff9c9c; }
-.nx-diff-list .nx-add { color: #8be7c2; }
+.nx-diff-list .nx-del { color: #ffb3b3; }
+.nx-diff-list .nx-add { color: #9ff5d6; }
 .nx-diff-list .nx-fld { color: #d7cdb8; }
 .nx-fname { font-weight: 700; }
-.nx-del-t { color: #ff9c9c; font-weight: 700; }
-.nx-add-t { color: #8be7c2; font-weight: 700; }
+.nx-del-t { color: #ffb3b3; font-weight: 700; }
+.nx-add-t { color: #9ff5d6; font-weight: 700; }
 
 /* ---------- card view ---------- */
 .card-grid { display: none; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 20px 20px; margin: 18px 10px 8px 8px; }
@@ -591,6 +591,9 @@ body.modal-open { overflow: hidden; }
 }
 .modal-close:hover { background: #4a1717; color: #ffdada; border-color: #a33; }
 .modal-body .detail-sec { background: transparent; }
+.modal-body .cmp-col .detail-sec li.cmp-del-li { background: #3b1216; }
+.modal-body .cmp-col .detail-sec li.cmp-mid-li { background: #3b2608; }
+.modal-body .cmp-col .detail-sec li.cmp-add-li { background: #0c3b2c; }
 .modal-body .detail-box { box-shadow: none; margin: 0; padding: 0; }
 .modal-body .detail-box::before { display: none; }
 
@@ -613,12 +616,12 @@ body.modal-open { overflow: hidden; }
 .cmp-sum-title { display: inline-block; font-size: 11px; font-weight: 800; color: #1b1408; background: linear-gradient(180deg, #d8b56d, #a9833f); border-radius: 5px; padding: 0 7px; margin-right: 8px; vertical-align: middle; }
 .cmp-sum-title-nx { background: linear-gradient(135deg, #8a4730, #c4643c); color: #fff3ea; }
 .cmp-sep { color: #6f685c; margin: 0 6px; }
-.cmp-legend { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; font-size: 11px; color: #b8ad97; white-space: nowrap; }
+.cmp-legend { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; font-size: 11px; color: #d7cdb8; white-space: nowrap; }
 .cmp-lg { display: inline-flex; align-items: center; gap: 4px; }
 .cmp-lg::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
-.cmp-lg-del::before { background: #3a1616; box-shadow: inset 3px 0 0 #ff5a5a; }
-.cmp-lg-mid::before { background: #3b2a12; box-shadow: inset 3px 0 0 #e0a020; }
-.cmp-lg-add::before { background: #103328; box-shadow: inset 3px 0 0 #35d39c; }
+.cmp-lg-del::before { background: #3b1216; border: 1px solid #7a2a2f; box-shadow: inset 3px 0 0 #ff6b6b; }
+.cmp-lg-mid::before { background: #3b2608; border: 1px solid #7a571d; box-shadow: inset 3px 0 0 #ffc04d; }
+.cmp-lg-add::before { background: #0c3b2c; border: 1px solid #1e6e56; box-shadow: inset 3px 0 0 #4cf0b8; }
 .cmp-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px 22px; align-items: start; padding: 6px 4px 6px; }
 .cmp-grid.cmp-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .cmp-col { padding: 11px 13px 13px; min-width: 0; }
@@ -634,30 +637,30 @@ body.modal-open { overflow: hidden; }
 .cmp-sections { display: flex; flex-direction: column; gap: 8px; }
 .cmp-col .detail-sec { background: transparent; }
 .cmp-col .detail-sec li.cmp-del-li {
-  background: rgba(220, 38, 38, 0.22);
-  color: #ffb4b4;
+  background: #3b1216;
+  color: #ffe3e3;
   border-radius: 3px;
-  padding: 0 5px 0 15px;
+  padding: 1px 6px 1px 15px;
   margin-left: -5px;
-  box-shadow: inset 3px 0 0 #ff5a5a;
+  box-shadow: inset 3px 0 0 #ff6b6b, inset 0 0 0 1px rgba(255, 107, 107, 0.24);
 }
 .cmp-col .detail-sec li.cmp-add-li {
-  background: rgba(5, 150, 105, 0.24);
-  color: #9af5cf;
+  background: #0c3b2c;
+  color: #dcfff2;
   border-radius: 3px;
-  padding: 0 5px 0 15px;
+  padding: 1px 6px 1px 15px;
   margin-left: -5px;
   font-weight: 700;
-  box-shadow: inset 3px 0 0 #35d39c;
+  box-shadow: inset 3px 0 0 #4cf0b8, inset 0 0 0 1px rgba(76, 240, 184, 0.24);
 }
 .cmp-col .detail-sec li.cmp-mid-li {
-  background: rgba(217, 119, 6, 0.24);
-  color: #ffd28c;
+  background: #3b2608;
+  color: #fff0cf;
   border-radius: 3px;
-  padding: 0 5px 0 15px;
+  padding: 1px 6px 1px 15px;
   margin-left: -5px;
   font-weight: 700;
-  box-shadow: inset 3px 0 0 #e0a020;
+  box-shadow: inset 3px 0 0 #ffc04d, inset 0 0 0 1px rgba(255, 192, 77, 0.24);
 }
 .cmp-col .detail-sec li.cmp-del-li::before { left: 3px; }
 .cmp-col .detail-sec li.cmp-add-li::before { left: 3px; }

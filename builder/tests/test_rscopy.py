@@ -633,6 +633,12 @@ def main() -> int:
           and "item-badges.png" in web_css and ".icon-badge" in web_css
           and ".icon-wrap" in web_css and "steps(21)" in web_css
           and "badge-frames-1" in web_css and "prefers-reduced-motion" not in web_css)
+    check("comparison highlight colours high-contrast on dark cards",
+          "background: #3b1216" in web_css and "background: #3b2608" in web_css
+          and "background: #0c3b2c" in web_css and "color: #ffe3e3" in web_css
+          and "color: #fff0cf" in web_css and "color: #dcfff2" in web_css
+          and "inset 3px 0 0 #ff6b6b" in web_css and "inset 3px 0 0 #ffc04d" in web_css
+          and "inset 3px 0 0 #4cf0b8" in web_css)
     check("icon badge hover detail tooltip (user-facing name + meaning only)",
           "function showBadgeTip" in web_app and "function bindBadgeTipEvents" in web_app
           and "data-badge" in web_app and "EXTRA_BADGE_NAMES" in web_app
