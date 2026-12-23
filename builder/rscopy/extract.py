@@ -57,7 +57,8 @@ EXCLUDED_ITEM_TAGS = frozenset((
 ))
 _ITEM_TAG_RE = re.compile(r"\[([^\]]+)\]")
 QUICK_FILTERS = [
-    {"id": "lv775", "label": "775", "title": "775UMU（要求Lv 775・DropLv 775）"},
+    {"id": "lv775", "label": "775", "title": "要求Lv 775（775UMU以外も含む）",
+     "hint": "775UMUのみ表示するには、DropLv に 775 を入力してください（DXU・ドロップ無しを除外）"},
     {"id": "bfu", "label": "BFU", "title": "ブラックファイヤーユニーク＋[遺物]（ノーマル17・遺物17）※3種比較は遺物Nxも含む"},
     {"id": "lv800", "label": "800", "title": "要求Lv 800"},
     {"id": "lv900", "label": "900", "title": "要求Lv 900"},
@@ -718,10 +719,7 @@ def extract(
         elif hikikaku:
             q.append("hikikaku")
         elif req in QUICK_LEVEL_BANDS and not relic:
-            # 775 is the 775UMU bucket: requirement Lv775 AND DropLv775.
-            # This excludes the DXU items (DropLv 353) and non-drop event uniques (9999).
-            if req != 775 or _u16(rec.raw, 148) == 775:
-                q.append("lv%d" % req)
+            q.append("lv%d" % req)
         # RSCopy 2.4 item-name colour class (cItem::getName / palette):
         #   Nx = REDBROWN, 非規格 = MINT, unique (+0x210 bit 0x4) = GOLDYELLOW, others = WHITE.
         if is_nx:
