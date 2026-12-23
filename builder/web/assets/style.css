@@ -446,6 +446,21 @@ tr.item-row td.name-cell .limit-badges { margin-top: 3px; }
 }
 .lbadge.lb-expiry { background: #211d12; border-color: #544a2c; color: #d8c68e; }
 .lbadge.lb-quest { background: #1b1726; border-color: #453a5c; color: #c5b1e4; }
+.limit-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px dashed #3d3426;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.limit-legend-title { font-weight: 700; color: #b7a47c; letter-spacing: 0.03em; }
+.limit-legend-items { display: flex; flex-wrap: wrap; gap: 4px 5px; align-items: center; }
+.limit-legend-note { color: var(--muted); }
+.badge-tip-head .lbadge { cursor: default; }
 .type-tag {
   display: inline-block;
   background: #18151b;

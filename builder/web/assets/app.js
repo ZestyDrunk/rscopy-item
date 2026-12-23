@@ -187,18 +187,26 @@
     cosmo: { t: '保管箱不可', d: 'コスチューム保管ボックスに入れられないアイテム' },
     quest: { t: 'クエスト', d: 'クエスト関連物品' }
   };
+  var LIMIT_BADGE_ORDER = ['trade', 'bank', 'seiren', 'rensei', 'bunkai', 'expiry', 'bf', 'op', 'cosmo', 'quest'];
+  function limitBadgeHtml(k) {
+    var m = LIMIT_BADGE_META[k];
+    if (!m) return '';
+    return '<span class="lbadge lb-' + k + '" data-limit="' + k + '">' + esc(m.t) + '</span>';
+  }
   function limitBadgesHtml(it) {
     var arr = (it && it.limits) || [];
     if (!arr.length) return '';
-    return arr.map(function (k) {
-      var m = LIMIT_BADGE_META[k];
-      if (!m) return '';
-      return '<span class="lbadge lb-' + k + '" title="' + esc(m.t) + '：' + esc(m.d) + '">' + esc(m.t) + '</span>';
-    }).join('');
+    return arr.map(limitBadgeHtml).join('');
   }
   function limitBadgesBar(it) {
     var h = limitBadgesHtml(it);
     return h ? '<div class="limit-badges">' + h + '</div>' : '';
+  }
+  // Legend (sample badges) at the bottom of the filter card; hover shows the meaning.
+  function buildLimitLegend() {
+    var box = $('limitLegendItems');
+    if (!box) return;
+    box.innerHTML = LIMIT_BADGE_ORDER.map(limitBadgeHtml).join('');
   }
 
   // ---------------- icon overlay badges (itemType.sad, 23 animations) ----------------
@@ -253,17 +261,25 @@
   }
 
   function showBadgeTip(badge) {
-    var idx = parseInt(badge.getAttribute('data-badge'), 10);
-    var m = ICON_BADGE_META[idx];
-    if (!m) return;
     var tip = ensureBadgeTip();
-    var s = 2;
-    var iconStyle = 'width:' + (m.w * s) + 'px;height:' + (m.h * s) + 'px;' +
-      'background-size:' + (ICON_BADGE_FRAMES * ICON_BADGE_CELL_W * s) + 'px ' + (ICON_BADGE_ROWS * ICON_BADGE_CELL_H * s) + 'px;' +
-      'background-position:0 ' + (-idx * ICON_BADGE_CELL_H * s) + 'px';
-    tip.innerHTML = '<div class="badge-tip-head"><span class="badge-tip-icon" style="' + iconStyle + '"></span>' +
-      '<span class="badge-tip-name">' + esc(m.t) + '</span></div>' +
-      (m.d ? '<div class="badge-tip-desc">' + esc(m.d) + '</div>' : '');
+    if (badge.classList && badge.classList.contains('lbadge')) {
+      var lk = badge.getAttribute('data-limit');
+      var lm = LIMIT_BADGE_META[lk];
+      if (!lm) return;
+      tip.innerHTML = '<div class="badge-tip-head"><span class="lbadge lb-' + lk + '">' + esc(lm.t) + '</span></div>' +
+        (lm.d ? '<div class="badge-tip-desc">' + esc(lm.d) + '</div>' : '');
+    } else {
+      var idx = parseInt(badge.getAttribute('data-badge'), 10);
+      var m = ICON_BADGE_META[idx];
+      if (!m) return;
+      var s = 2;
+      var iconStyle = 'width:' + (m.w * s) + 'px;height:' + (m.h * s) + 'px;' +
+        'background-size:' + (ICON_BADGE_FRAMES * ICON_BADGE_CELL_W * s) + 'px ' + (ICON_BADGE_ROWS * ICON_BADGE_CELL_H * s) + 'px;' +
+        'background-position:0 ' + (-idx * ICON_BADGE_CELL_H * s) + 'px';
+      tip.innerHTML = '<div class="badge-tip-head"><span class="badge-tip-icon" style="' + iconStyle + '"></span>' +
+        '<span class="badge-tip-name">' + esc(m.t) + '</span></div>' +
+        (m.d ? '<div class="badge-tip-desc">' + esc(m.d) + '</div>' : '');
+    }
     tip.hidden = false;
     var r = badge.getBoundingClientRect();
     var tw = tip.offsetWidth, th = tip.offsetHeight;
@@ -281,12 +297,13 @@
   }
 
   function bindBadgeTipEvents() {
+    var sel = '.icon-badge, .lbadge[data-limit]';
     document.addEventListener('mouseover', function (e) {
-      var b = e.target && e.target.closest ? e.target.closest('.icon-badge') : null;
+      var b = e.target && e.target.closest ? e.target.closest(sel) : null;
       if (b) showBadgeTip(b);
     });
     document.addEventListener('mouseout', function (e) {
-      var b = e.target && e.target.closest ? e.target.closest('.icon-badge') : null;
+      var b = e.target && e.target.closest ? e.target.closest(sel) : null;
       if (b && !(e.relatedTarget && b.contains(e.relatedTarget))) hideBadgeTip();
     });
     window.addEventListener('scroll', hideBadgeTip, true);
@@ -607,6 +624,7 @@
     buildJobSelect();
     buildGenderSelect();
     buildQuickButtons();
+    buildLimitLegend();
     bindItemEvents();
     bindOpsEvents();
     bindModalEvents();

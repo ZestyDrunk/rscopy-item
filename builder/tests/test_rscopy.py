@@ -715,9 +715,18 @@ def main() -> int:
           and "xq" in web_app and "クエスト関連を除く" in web_app
           and 'id="qExcludeQuest"' in web_index and "クエスト関連を除く" in web_index
           and ".lbadge" in web_css and ".limit-badges" in web_css
-          and "title=\"' + esc(m.t) + '：' + esc(m.d)" in web_app
+          and "data-limit=\"' + k + '\"" in web_app and "title=\"" not in web_app.split("function limitBadgeHtml")[1].split("function limitBadgesHtml")[0]
           and "limitBadgesBar(it)" in web_app.split("function render()")[1].split("function renderPager")[0]
           and "limitBadgesBar(it)" in web_app.split("function detailHtml")[1].split("function updateQuickHint")[0])
+    check("restriction badge legend (sample badges + hover detail)",
+          "LIMIT_BADGE_ORDER" in web_app and "function buildLimitLegend" in web_app
+          and "buildLimitLegend();" in web_app and "limitLegendItems" in web_app
+          and "limitLegendItems" in web_index and "制限バッジ（サンプル）" in web_index
+          and "制限のない（可能な）項目にはバッジを表示しません" in web_index
+          and ".limit-legend" in web_css and ".limit-legend-items" in web_css
+          and "badge.classList.contains('lbadge')" in web_app
+          and ".icon-badge, .lbadge[data-limit]" in web_app
+          and "LIMIT_BADGE_ORDER = ['trade', 'bank', 'seiren', 'rensei', 'bunkai', 'expiry', 'bf', 'op', 'cosmo', 'quest']" in web_app)
     check("icon badge hover detail tooltip (user-facing name + meaning only)",
           "function showBadgeTip" in web_app and "function bindBadgeTipEvents" in web_app
           and "data-badge" in web_app and "EXTRA_BADGE_NAMES" in web_app
