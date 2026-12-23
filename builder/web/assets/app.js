@@ -385,7 +385,7 @@
       return {
         id: raw.id, name: raw.name || '', type: raw.type, req: raw.req || 0, drop: raw.drop || 0,
         dropCoef: raw.dropCoef || 0, costumeId: (raw.costumeId == null ? null : raw.costumeId),
-        jobMask: raw.jobMask >>> 0, sections: raw.sections || [],
+        jobMask: raw.jobMask >>> 0, sections: raw.sections || [], basicGroups: raw.basicGroups || [0, 0, 0],
         gender: g, icon: (raw.shape == null ? -1 : raw.shape),
         nxBase: (raw.nxBase == null ? null : raw.nxBase), nxIds: raw.nxIds || [],
         isNx: raw.nxBase != null || String(raw.name || '').indexOf('[Nx]') !== -1,
@@ -783,11 +783,10 @@
 
   function sectionHtml(sec, it, si) {
     var title = sec[0], lines = sec[1] || [];
-    var cls = (title === '特殊効果' || title === 'ユニークオプション') ? ' effect' : '';
     var lis = lines.map(function (l, li) {
       return '<li>' + sectionLineHtml(it, si, li, title, l) + '</li>';
     }).join('');
-    return '<div class="detail-sec' + cls + '"><div class="sec-title">' + sectionTitleHtml(title) + '</div><ul>' + lis + '</ul></div>';
+    return '<div class="detail-sec"><div class="sec-title">' + sectionTitleHtml(title) + '</div><ul>' + lis + '</ul></div>';
   }
 
   function detailHtml(it, opts) {
@@ -921,12 +920,11 @@
         return;
       }
       var flags = (flagsByTitle[t] || {})[side] || [];
-      var cls = (t === '特殊効果' || t === 'ユニークオプション') ? ' effect' : '';
       var lis = lines.map(function (l, i) {
         var hl = flags[i] ? (isNx ? ' class="cmp-add-li"' : ' class="cmp-del-li"') : '';
         return '<li' + hl + '>' + sectionLineHtml(it, secIdx[t], i, t, l) + '</li>';
       }).join('');
-      html += '<div class="detail-sec' + cls + '"><div class="sec-title">' + sectionTitleHtml(t) + '</div><ul>' + lis + '</ul></div>';
+      html += '<div class="detail-sec"><div class="sec-title">' + sectionTitleHtml(t) + '</div><ul>' + lis + '</ul></div>';
     });
     html += '</div></div>';
     return html;
@@ -1004,11 +1002,10 @@
         return;
       }
       var flags = (flagsByTitle[t] || {})[side] || [];
-      var cls = (t === '特殊効果' || t === 'ユニークオプション') ? ' effect' : '';
       var lis = lines.map(function (l, i) {
         return '<li' + (flags[i] ? ' class="' + col.hl + '"' : '') + '>' + sectionLineHtml(it, secIdx[t], i, t, l) + '</li>';
       }).join('');
-      html += '<div class="detail-sec' + cls + '"><div class="sec-title">' + sectionTitleHtml(t) + '</div><ul>' + lis + '</ul></div>';
+      html += '<div class="detail-sec"><div class="sec-title">' + sectionTitleHtml(t) + '</div><ul>' + lis + '</ul></div>';
     });
     html += '</div></div>';
     return html;

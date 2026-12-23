@@ -302,7 +302,7 @@ def _format_gen_carpet(raw: bytes, tmpl: str, selectors: List[int], loc: Localiz
     return s or None
 
 
-def _build_item_sections(rec: itemdb.ItemRecord, loc: Localizer) -> Tuple[List[List[object]], Dict[str, str]]:
+def _build_item_sections(rec: itemdb.ItemRecord, loc: Localizer) -> Tuple[List[List[object]], Dict[str, str], List[int]]:
     raw = rec.raw
     kind = _u16(raw, 76)
     sections: List[List[object]] = []
@@ -310,7 +310,7 @@ def _build_item_sections(rec: itemdb.ItemRecord, loc: Localizer) -> Tuple[List[L
     gen_slots = read_generate_slots(raw)
     pairs = read_pairs(raw)
 
-    # ---- 基本情報 ----
+    # Basic stats (site-readable subset; drop info stays next to the ID)
     lines: List[str] = []
     durability = _u16(raw, 112)
     if durability:
@@ -331,43 +331,21 @@ def _build_item_sections(rec: itemdb.ItemRecord, loc: Localizer) -> Tuple[List[L
         rng = _u16(raw, 102)
         if rng:
             lines.append("射程: %d" % rng)
-    # 防御力 comes from GenerateData effect 0 (resolved through the value pairs)
-    for effect, selectors in gen_slots:
-        if effect != 0:
-            continue
-        tmpl = loc.effect_template(effect)
-        if not tmpl:
-            lines.append("防御力")
-            continue
-        if effect in GEN_CARPET_EFFECTS:
-            s = _format_gen_carpet(raw, tmpl, selectors, loc)
-            if s:
-                lines.append(s)
-            continue
-        formatted = textfmt.format_template_gen(tmpl, selectors, pairs, code=effect)
-        if formatted is None:
-            continue
-        s = textfmt.strip_color_tags(formatted).strip()
-        if s:
-            lines.append(s)
     price = _i32(raw, 96)
     if price:
         lines.append("価格: %s G" % format(price, ","))
     stack = _u16(raw, 146)
     if stack > 1:
         lines.append("スタック数: %d" % stack)
-    if lines:
-        sections.append(["基本情報", lines])
 
-    # ---- 特殊効果 (GenerateData other than 防御力) ----
+    # ---- GenerateData 4 slots (all slots, including effect 0 = defense) ----
+    # RSCopy 2.4 prints these inside <基本情報> before the 12-slot option array.
     eff_lines: List[str] = []
     eff_raw: Dict[int, str] = {}
     for effect, selectors in gen_slots:
-        if effect == 0:
-            continue
         tmpl = loc.effect_template(effect)
         if not tmpl:
-            eff_lines.append("効果コード %d" % effect)
+            eff_lines.append("防御力" if effect == 0 else ("効果コード %d" % effect))
             continue
         if effect in GEN_CARPET_EFFECTS:
             s = _format_gen_carpet(raw, tmpl, selectors, loc)
@@ -384,13 +362,8 @@ def _build_item_sections(rec: itemdb.ItemRecord, loc: Localizer) -> Tuple[List[L
             if raw_line != s:
                 eff_raw[len(eff_lines)] = raw_line
             eff_lines.append(s)
-    if eff_lines:
-        si = len(sections)
-        sections.append(["特殊効果", eff_lines])
-        for li, raw_line in eff_raw.items():
-            colored["%d:%d" % (si, li)] = raw_line
 
-    # ---- ユニークオプション (12 slots at +794) ----
+    # ---- +794 option array (12 slots; copied to runtime +198 by the loader) ----
     # 2.4 の効果コードはクライアント側でテンプレート ID へ読み替えられる
     # （FUN_140285c70 / DAT_14061b730）。生コードに pack 22 を引くと別効果になる。
     uni_lines: List[str] = []
@@ -414,11 +387,24 @@ def _build_item_sections(rec: itemdb.ItemRecord, loc: Localizer) -> Tuple[List[L
         else:
             line = "効果コード %d" % effect
         uni_lines.append(line)
-    if uni_lines:
+
+    # ---- 基本情報: stats -> GenerateData effects -> +794 options ----
+    # In RSCopy 2.4 both option groups are rendered inside the single
+    # <基本情報> section (FUN_1402b6c90): GenerateData loop first, then +794.
+    base_count = len(lines)
+    eff_count = len(eff_lines)
+    uni_count = len(uni_lines)
+    lines.extend(eff_lines)
+    lines.extend(uni_lines)
+    basic_groups = [base_count, eff_count, uni_count]
+    if lines:
         si = len(sections)
-        sections.append(["ユニークオプション", uni_lines])
+        sections.append(["基本情報", lines])
+        for li, raw_line in eff_raw.items():
+            colored["%d:%d" % (si, base_count + li)] = raw_line
+        uni_base = base_count + eff_count
         for li, raw_line in uni_raw.items():
-            colored["%d:%d" % (si, li)] = raw_line
+            colored["%d:%d" % (si, uni_base + li)] = raw_line
 
     # ---- 要求能力値 (要求レベルはゲーム内ツールチップと同じくここに通常項目として出す) ----
     req_lines: List[str] = []
@@ -446,7 +432,7 @@ def _build_item_sections(rec: itemdb.ItemRecord, loc: Localizer) -> Tuple[List[L
             sec_lines.append("性別: %s" % GENDER_LABELS[gcode])
         sections.append(["着用・使用可能な職業", sec_lines])
 
-    return sections, colored
+    return sections, colored, basic_groups
 
 
 # ---- Prefix (option) effect text: RSCopy 2.4 cITEM_PREFIX_MANAGER ----
@@ -698,11 +684,12 @@ def extract(
             name_color = "unique"
         else:
             name_color = "normal"
-        sections, colored = _build_item_sections(rec, loc)
+        sections, colored, basic_groups = _build_item_sections(rec, loc)
         item: Dict[str, object] = {
             "id": serial,
             "name": name,
             "nameColor": name_color,
+            "basicGroups": basic_groups,
             "type": kind,
             "req": req,
             "drop": _u16(rec.raw, 148),

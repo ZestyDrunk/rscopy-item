@@ -23,6 +23,23 @@ def section(items, sid, title):
     return []
 
 
+def basic_parts(items, sid):
+    """Split 基本情報 into (basic stats, GenerateData effects, +794 options)."""
+    lines = section(items, sid, "基本情報")
+    groups = list(items[sid].get("basicGroups") or [])
+    groups += [0] * (3 - len(groups))
+    base, gen, opt = groups[:3]
+    return lines[:base], lines[base:base + gen], lines[base + gen:base + gen + opt]
+
+
+def gen_lines(items, sid):
+    return basic_parts(items, sid)[1]
+
+
+def opt_lines(items, sid):
+    return basic_parts(items, sid)[2]
+
+
 def main() -> int:
     game = sys.argv[1] if len(sys.argv) > 1 else r"C:\RSCopy"
     paths = extract_mod.default_paths(game)
@@ -174,93 +191,119 @@ def main() -> int:
     check("no 説明 section", all(sec[0] != "説明" for it in res.items for sec in it["sections"]))
 
     # GenerateData selectors resolved through m_aValue pairs (0 is not literal zero)
-    check("item 1 special effect", section(items, 1, "特殊効果") == ["HP回復 40ポイント"], section(items, 1, "特殊効果"))
+    check("item 1 special effect", gen_lines(items, 1) == ["HP回復 40ポイント"], gen_lines(items, 1))
     check("item 128 defense", "防御力 +2" in section(items, 128, "基本情報"), section(items, 128, "基本情報"))
     check("item 360 defense range", "防御力 +20~21" in section(items, 360, "基本情報"), section(items, 360, "基本情報"))
     check("item 6448 generate data",
-          section(items, 6448, "特殊効果") == ["すべてのステータス 20増加", "2000レベル未満キャラクターの狩り経験値獲得量の増加 10％"],
-          section(items, 6448, "特殊効果"))
+          gen_lines(items, 6448) == ["すべてのステータス 20増加", "2000レベル未満キャラクターの狩り経験値獲得量の増加 10％"],
+          gen_lines(items, 6448))
     # GenerateData odd placeholders / formulas (FUN_140282c70)
     check("item 12506 [F0]/[F1.1%]/[F2] special effect",
-          section(items, 12506, "特殊効果") == [
+          gen_lines(items, 12506) == [
               "武器最小攻撃力 +21~23", "武器最大攻撃力 +23~25",
               "力 21~23 あたりの限界突破称号の物理ダメージ制限超過量適用(％) 増加 21~23％ (最大重複数 23~25回)"],
-          section(items, 12506, "特殊効果"))
+          gen_lines(items, 12506))
     check("item 12504 magic type [F...] special effect",
           "知識 50~60 あたりの限界突破称号の魔法ダメージ制限超過量適用(％) 増加 50~60％ (最大重複数 0回)"
-          in section(items, 12504, "特殊効果"), section(items, 12504, "特殊効果"))
+          in gen_lines(items, 12504), gen_lines(items, 12504))
     check("items with selector >= 2 omit that GenerateData line (client aborts)",
-          section(items, 8769, "特殊効果") == [] and section(items, 12952, "特殊効果") == []
-          and section(items, 13316, "特殊効果") == [],
-          (section(items, 8769, "特殊効果"), section(items, 12952, "特殊効果")))
-    check("item 4456 [(0*1)] expression", section(items, 4456, "特殊効果") == ["残りHPを 1 ポイントに変更"],
-          section(items, 4456, "特殊効果"))
-    check("item 4842 [+(0*1)] expression", section(items, 4842, "特殊効果") == ["刻印レベル1", "力 +3"],
-          section(items, 4842, "特殊効果"))
+          gen_lines(items, 8769) == [] and gen_lines(items, 12952) == []
+          and gen_lines(items, 13316) == [],
+          (gen_lines(items, 8769), gen_lines(items, 12952)))
+    check("item 4456 [(0*1)] expression", gen_lines(items, 4456) == ["残りHPを 1 ポイントに変更"],
+          gen_lines(items, 4456))
+    check("item 4842 [+(0*1)] expression", gen_lines(items, 4842) == ["刻印レベル1", "力 +3"],
+          gen_lines(items, 4842))
     check("item 13431 / 13625 [carpet0] replacement",
-          section(items, 13431, "特殊効果") == ["シャボン玉 絨毯キットエンブレムに登録"]
-          and section(items, 13625, "特殊効果") == ["ピクセル カーペット召喚"],
-          (section(items, 13431, "特殊効果"), section(items, 13625, "特殊効果")))
-    check("item 11351 [carving_name] skip", section(items, 11351, "特殊効果") == ["刻印1~30"],
-          section(items, 11351, "特殊効果"))
-    check("item 611 [drop_level0]", section(items, 611, "特殊効果")
+          gen_lines(items, 13431) == ["シャボン玉 絨毯キットエンブレムに登録"]
+          and gen_lines(items, 13625) == ["ピクセル カーペット召喚"],
+          (gen_lines(items, 13431), gen_lines(items, 13625)))
+    check("item 11351 [carving_name] skip", gen_lines(items, 11351) == ["刻印1~30"],
+          gen_lines(items, 11351))
+    check("item 611 [drop_level0]", gen_lines(items, 611)
           == ["ドロップレベル 1~100のレアアイテムをランダムに生成する。成功確率 10~90％"],
-          section(items, 611, "特殊効果"))
+          gen_lines(items, 611))
     check("item 7306 / 11339 digit-less placeholder lines omitted",
-          section(items, 7306, "特殊効果") == [] and section(items, 11339, "特殊効果") == [],
-          (section(items, 7306, "特殊効果"), section(items, 11339, "特殊効果")))
+          gen_lines(items, 7306) == [] and gen_lines(items, 11339) == [],
+          (gen_lines(items, 7306), gen_lines(items, 11339)))
     check("GenerateData formula effects",
-          section(items, 4532, "特殊効果") == ["刻印レベル1", "1％確率で受けたダメージ 21％を減少"]
-          and section(items, 4536, "特殊効果") == ["刻印レベル1", "レベル10のファミリアに 2分間 変身"]
-          and section(items, 4686, "特殊効果") == ["最大HP +1000"]
-          and section(items, 4497, "特殊効果") == ["刻印レベル1", "1％確率で火属性ダメージ 300 追加"],
-          (section(items, 4532, "特殊効果"), section(items, 4536, "特殊効果"), section(items, 4686, "特殊効果")))
-    check("no unresolved bracket placeholders in 基本情報/特殊効果",
-          all("[" not in l and "]" not in l for it in res.items for sname in ("基本情報", "特殊効果")
-              for l in section(items, it["id"], sname)))
+          gen_lines(items, 4532) == ["刻印レベル1", "1％確率で受けたダメージ 21％を減少"]
+          and gen_lines(items, 4536) == ["刻印レベル1", "レベル10のファミリアに 2分間 変身"]
+          and gen_lines(items, 4686) == ["最大HP +1000"]
+          and gen_lines(items, 4497) == ["刻印レベル1", "1％確率で火属性ダメージ 300 追加"],
+          (gen_lines(items, 4532), gen_lines(items, 4536), gen_lines(items, 4686)))
+    check("no unresolved bracket placeholders in 基本情報",
+          all("[" not in l and "]" not in l for it in res.items
+              for l in section(items, it["id"], "基本情報")))
 
     # 12-slot unique array at +794 (2.4 layout, int32 values) + RSCopy remap table
     check("item 360 unique options (remapped)",
-          section(items, 360, "ユニークオプション") == ["防御力 +10", "最大HP増加 10％", "異常系抵抗(％) +75％", "敏捷 -3"],
-          section(items, 360, "ユニークオプション"))
+          opt_lines(items, 360) == ["防御力 +10", "最大HP増加 10％", "異常系抵抗(％) +75％", "敏捷 -3"],
+          opt_lines(items, 360))
     check("item 10702 unique options (remapped)",
-          section(items, 10702, "ユニークオプション") == [
+          opt_lines(items, 10702) == [
               "物理攻撃力増加 300％", "攻撃速度増加 20％", "敵物理致命打抵抗 (％) 減少 15％",
               "物理致命打確率(％) +20％", "物理ダブルクリティカルダメージ増加 3％", "物理命中率 +12％",
               "大地属性追加ダメージ +2000"],
-          section(items, 10702, "ユニークオプション"))
+          opt_lines(items, 10702))
     check("item 10101 ドワーフの産物 unique options",
-          section(items, 10101, "ユニークオプション") == [
+          opt_lines(items, 10101) == [
               "防御力増加 120％", "物理致命打確率(％) +25％", "敵物理致命打抵抗 (％) 減少 5％",
               "物理致命打ダメージ増加20％", "運 +1/レベル 4", "CPを最大に維持 30秒"],
-          section(items, 10101, "ユニークオプション"))
+          opt_lines(items, 10101))
     check("item 280 必勝バンダナ unique options",
-          section(items, 280, "ユニークオプション") == [
+          opt_lines(items, 280) == [
               "防御力 +1", "防御力増加 5％", "集中力 +20", "CPを最大に維持 2秒", "全スキルレベル +1"],
-          section(items, 280, "ユニークオプション"))
+          opt_lines(items, 280))
     check("item 5279 ブルーベルベット[Nx] unique options",
-          section(items, 5279, "ユニークオプション") == [
+          opt_lines(items, 5279) == [
               "運 +140", "状態異常の中和 340％", "水属性攻撃力増加 37％", "力 +1/レベル 6",
               "知識 +1/レベル 2", "物理攻撃力増加 25％"],
-          section(items, 5279, "ユニークオプション"))
+          opt_lines(items, 5279))
     # RSCopy 2.4 quirks on newer templates (no official-JP ad-hoc rewriting)
     check("item 12824 孤独な名誉: [damage_type] line omitted by client",
-          section(items, 12824, "ユニークオプション") == ["物理強打確率(％) +30％", "最大HP増加 40％", "大地属性抵抗(％) +30％"],
-          section(items, 12824, "ユニークオプション"))
+          opt_lines(items, 12824) == ["物理強打確率(％) +30％", "最大HP増加 40％", "大地属性抵抗(％) +30％"],
+          opt_lines(items, 12824))
     check("item 12834 封印された禁忌: RSCopy atoi-like parsing",
-          section(items, 12834, "ユニークオプション") == [
+          opt_lines(items, 12834) == [
               "範囲攻撃の範囲を 2M ほど 1",
               "限界突破称号の物理ダメージ制限超過量適用(％) 増加 30％、魔法ダメージ制限超過量適用(％) 増加 80％",
               "攻撃速度増加 30％", "最大HP増加 20％"],
-          section(items, 12834, "ユニークオプション"))
+          opt_lines(items, 12834))
     check("item 12836 オーバーフロー: RSCopy atoi-like parsing",
-          section(items, 12836, "ユニークオプション") == ["範囲攻撃の範囲を 1M ほど 0", "物理攻撃力増加 70％", "魔法攻撃力増加 50％", "移動速度増加 20％"],
-          section(items, 12836, "ユニークオプション"))
+          opt_lines(items, 12836) == ["範囲攻撃の範囲を 1M ほど 0", "物理攻撃力増加 70％", "魔法攻撃力増加 50％", "移動速度増加 20％"],
+          opt_lines(items, 12836))
     check("item 12826 ワイズチョイス: RSCopy LLT id=366 text kept",
-          "封印されし力を解放" in section(items, 12826, "ユニークオプション"),
-          section(items, 12826, "ユニークオプション"))
-    check("no unresolved bracket placeholders in unique options",
-          all("[" not in l and "]" not in l for it in res.items for l in section(items, it["id"], "ユニークオプション")))
+          "封印されし力を解放" in opt_lines(items, 12826),
+          opt_lines(items, 12826))
+    check("no unresolved bracket placeholders in +794 options",
+          all("[" not in l and "]" not in l for it in res.items for l in opt_lines(items, it["id"])))
+
+    # merged 基本情報: RSCopy 2.4 prints both option groups inside <基本情報>
+    # (basic stats -> GenerateData effects -> +794 options)
+    allowed_sections = {"基本情報", "要求能力値", "着用・使用可能な職業"}
+    check("no separate 特殊効果/ユニークオプション sections (merged into 基本情報)",
+          all(sec[0] in allowed_sections for it in res.items for sec in it["sections"]),
+          sorted({sec[0] for it in res.items for sec in it["sections"]} - allowed_sections))
+    check("basicGroups partitions 基本情報 lines",
+          all(sum(it.get("basicGroups") or [0, 0, 0]) == len(section(items, it["id"], "基本情報"))
+              for it in res.items))
+    b1760, g1760, o1760 = basic_parts(items, 1760)
+    check("基本情報 order: stats -> GenerateData -> +794 options (item 1760)",
+          "耐久力: 18" in b1760 and g1760 == ["物理命中率 +3％"]
+          and o1760 == ["物理攻撃力増加 50％", "集中力 +30"]
+          and section(items, 1760, "基本情報") == b1760 + g1760 + o1760,
+          (b1760, g1760, o1760))
+    check("normal item 1758 has +794 options (not unique-only)",
+          opt_lines(items, 1758) == ["物理攻撃力増加 30％", "集中力 +50"]
+          and gen_lines(items, 1758) == [],
+          (gen_lines(items, 1758), opt_lines(items, 1758)))
+    b8285, g8285, o8285 = basic_parts(items, 8285)
+    check("item 8285 基本情報: GenerateData above +794 options",
+          len(g8285) == 4 and len(o8285) == 6
+          and g8285[0] == "物理致命打抵抗(％)増加 45~50％"
+          and o8285[0] == "物理攻撃力増加 40％",
+          (g8285[:1], o8285[:1]))
 
     # mini-pet feed classification
     check("feed 128 自然型", "ミニペットエサ分類: 自然型" in section(items, 128, "基本情報"))
@@ -314,10 +357,10 @@ def main() -> int:
     check("item 280 Nx link", items[280].get("nxIds") == [4911], items[280].get("nxIds"))
     check("item 4911 Nx base", items[4911].get("nxBase") == 280 and items[4911]["req"] == 180)
     check("item 4911 Nx unique values",
-          section(items, 4911, "ユニークオプション") == [
+          opt_lines(items, 4911) == [
               "防御力 +3", "防御力増加 10％", "集中力 +20", "CPを最大に維持 6秒", "全スキルレベル +2"]
           and items[4911]["dropCoef"] == 110 and section(items, 4911, "要求能力値") == ["レベル: 180"],
-          (section(items, 4911, "ユニークオプション"), items[4911].get("dropCoef"), section(items, 4911, "要求能力値")))
+          (opt_lines(items, 4911), items[4911].get("dropCoef"), section(items, 4911, "要求能力値")))
     check("item 10703 Nx base", items[10703].get("nxBase") == 10702)
     check("item 12502 Corrupted Force Sword Nx link (excluded [Nx][NT] not linked)",
           items[12502].get("nxIds") == [12503] and 14006 not in items,
@@ -468,10 +511,20 @@ def main() -> int:
           all(it.get("nonstandard") is True for it in res.items if "hikikaku" in (it.get("q") or []))
           and sum(1 for it in res.items if it.get("nonstandard")) == 204)
     colored_lines = sum(len(it.get("colored") or {}) for it in res.items)
-    check("LLT colour tags preserved on effect lines",
-          colored_lines == 784
-          and "<c:LTYELLOW>" in (items[169].get("colored") or {}).get("1:1", "")
-          and items[169]["sections"][1][1][1] == "ダメージリターン 40％",
+    def colored_refs_valid():
+        for it in res.items:
+            secs = it["sections"]
+            for key, raw in (it.get("colored") or {}).items():
+                si, li = (int(x) for x in key.split(":"))
+                if si >= len(secs) or li >= len(secs[si][1]):
+                    return False
+                if textfmt.strip_color_tags(raw).strip() != secs[si][1][li]:
+                    return False
+        return True
+    check("LLT colour tags preserved on effect lines (mapped to merged sections)",
+          colored_lines == 784 and colored_refs_valid()
+          and any("<c:LTYELLOW>40％" in v for v in (items[169].get("colored") or {}).values())
+          and "ダメージリターン 40％" in section(items, 169, "基本情報"),
           (colored_lines, items[169].get("colored")))
     check("colour-tagged item names keep raw tags (base name + coloured suffix)",
           items[4497]["name"] == "希望の指輪[ファイア]"
