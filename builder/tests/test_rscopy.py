@@ -6,6 +6,7 @@ Run:  python tests/test_rscopy.py [game_dir]
 from __future__ import annotations
 
 import os
+import struct
 import sys
 
 TOOL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -370,6 +371,44 @@ def main() -> int:
     check("Nx items linked", nx_total == 1545 and nx_linked == 1538, (nx_total, nx_linked))
     check("icons metadata", items[1].get("shape") == 0 and items[360].get("shape") == 400)
 
+    # RSCopy 2.4 icon overlay badges (itemType.sad, 23 animations)
+    def ib(sid):
+        return items[sid].get("iconBadges") or {}
+    tl_counts = {}
+    br_counts = {}
+    for it in res.items:
+        b = it.get("iconBadges") or {}
+        if "tl" in b:
+            tl_counts[b["tl"]] = tl_counts.get(b["tl"], 0) + 1
+        if "br" in b:
+            br_counts[b["br"]] = br_counts.get(b["br"], 0) + 1
+    check("icon badges: top-left counts",
+          tl_counts == {1: 2234, 2: 156, 3: 1219, 5: 48, 6: 48, 7: 24, 8: 1, 9: 1, 10: 1,
+                        11: 1, 12: 1, 13: 1, 14: 1, 15: 1, 16: 1, 17: 1, 20: 1748, 21: 449},
+          tl_counts)
+    check("icon badges: bottom-right counts (DX=4, ULTIMATE=19)",
+          br_counts == {4: 2122, 19: 1516}, br_counts)
+    check("icon badges: N = Nx + 非規格 (item 4911)",
+          ib(4911) == {"tl": 20, "br": 19} and ib(8776) == {"tl": 20, "br": 4}
+          and ib(14200) == {"tl": 20, "br": 19}, (ib(4911), ib(8776), ib(14200)))
+    check("icon badges: costume subtypes (P/Plus=21, Stella=2, U=1, N=none)",
+          ib(6448) == {"tl": 21} and ib(8647) == {"tl": 21} and ib(11421) == {"tl": 2}
+          and ib(6469) == {"tl": 1} and ib(6406) == {},
+          (ib(6448), ib(8647), ib(11421), ib(6469), ib(6406)))
+    check("icon badges: extra grades (Rank10=5, Rank9=6, 至高=17)",
+          ib(1758) == {"tl": 5} and ib(1760) == {"tl": 6}
+          and any(b.get("tl") == 17 for b in (it.get("iconBadges") or {} for it in res.items)),
+          (ib(1758), ib(1760)))
+    check("icon badges: unique option U, quest Q, DX/ULT flags",
+          ib(280) == {"tl": 1} and ib(630) == {"tl": 3}
+          and ib(895) == {"br": 4} and ib(2010) == {"br": 19},
+          (ib(280), ib(630), ib(895), ib(2010)))
+    badge_png = os.path.join(TOOL_DIR, "assets", "item-badges.png")
+    with open(badge_png, "rb") as f:
+        png = f.read(24)
+    bw, bh = struct.unpack(">II", png[16:24])
+    check("icon badge sprite sheet 23 x 15x11", png[:8] == b"\x89PNG\r\n\x1a\n" and (bw, bh) == (345, 11), (bw, bh))
+
     pre = {p["id"]: p for p in res.prefixes}
     check("prefix 0 [力Lv1] (pack22 #63, range)", pre[0]["name"] == "[力Lv1]" and pre[0]["effect"] == "力 +1~1"
           and pre[0]["type"] == 0 and pre[0]["typeRef"] == "22:63", pre[0])
@@ -554,6 +593,10 @@ def main() -> int:
           and ".gc-ltcyan" in web_css and ".name-unique" in web_css and ".name-nx" in web_css
           and ".name-mint" in web_css and ".detail-box" in web_css and "#edcd99" in web_css
           and "#c4643c" in web_css and "#4ff2a8" in web_css and "color-scheme: dark" in web_css)
+    check("icon overlay badge UI",
+          "iconBadges" in web_app and "function iconBadgeHtml" in web_app
+          and "item-badges.png" in web_css and ".icon-badge" in web_css
+          and ".icon-wrap" in web_css)
 
     print("\n%s" % ("ALL OK" if not failures else "FAILED: " + ", ".join(failures)))
     return 0 if not failures else 1

@@ -233,6 +233,51 @@ def read_unique_slots(raw: bytes) -> List[Tuple[int, List[int]]]:
     return slots
 
 
+# ---- icon overlay badges (data/interface/game/itemType.sad, RSCopy 2.4) ----
+# Animation indices in itemType.sad (23 animations):
+#   0 RARE, 1 UNIQUE, 2 SUPER, 3 QUEST, 4 DX, 5..14 EXTRA_10..EXTRA_1,
+#   15 EXTRA_SPECIAL, 16 EXTRA_ABSOLUTE, 17 EXTRA_UNLIMITED, 18 SET,
+#   19 ULTIMATE, 20 N (Nx / 非規格), 21 P (costume P/Plus), 22 NT (unused in 2.4 code)
+# RSCopy 2.4 FUN_1401cd9c0 (cItem icon draw) + FUN_1402c#### predicates.
+ICON_UNIQUE_OPTION_KINDS = frozenset((
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
+    22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 54, 55, 56, 57, 58, 61, 63, 64,
+    68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 80, 81, 82, 83,
+))  # kinds where *(uint*)(DAT_14055b0d0 + kind*4) < 10 in FUN_1402c68b0
+ICON_COSTUME_TOP_LEFT = {1: 0, 2: 1, 3: 21, 4: 2, 5: 2}  # raw +0x286 & 0xf -> anm
+
+
+def icon_badges(raw: bytes, kind: int) -> Optional[Dict[str, int]]:
+    """Return RSCopy 2.4 icon overlay badge animation indices (tl/br) or None."""
+    flags = _u16(raw, 528)
+    # DX (anm 4) / ULTIMATE (anm 19) at the bottom-right; ULTIMATE wins if both.
+    br = 19 if (flags & 0x2) else (4 if (flags & 0x1) else None)
+    tl: Optional[int] = None
+    if kind == 59:
+        # Costumes use raw +0x286 subtype (full-size icon branch).
+        tl = ICON_COSTUME_TOP_LEFT.get(_u16(raw, 0x286) & 0xF)
+    elif raw[0x1eb] > 0x7F and _i32(raw, 0x28E) != 0:
+        # FUN_1402c5fc0: Nx items and 非規格装備 get the N badge (anm 20).
+        tl = 20
+    elif (_u16(raw, 0x90) >> 2) != 9999:
+        # FUN_1402c6330: quest/drop-assigned items get Q (anm 3).
+        tl = 3
+    else:
+        extra = _u16(raw, 442)  # runtime +0x27a (extra grade 0..12; 0xffff none)
+        if extra == 0xFFFF:
+            # FUN_1402c68b0: item has +794 options and an allowed kind -> U (anm 1)
+            if kind in ICON_UNIQUE_OPTION_KINDS and _u16(raw, 794) != 0xFFFF:
+                tl = 1
+        elif extra <= 12:
+            tl = 5 + extra  # EXTRA_10..EXTRA_1 / SPECIAL / ABSOLUTE / UNLIMITED
+    out: Dict[str, int] = {}
+    if tl is not None:
+        out["tl"] = tl
+    if br is not None:
+        out["br"] = br
+    return out or None
+
+
 def read_generate_slots(raw: bytes) -> List[Tuple[int, List[int]]]:
     """GenerateData 4 x 10 bytes at +158: effect u16 + 4 selector u16."""
     slots: List[Tuple[int, List[int]]] = []
@@ -709,6 +754,9 @@ def extract(
             item["nonstandard"] = True
         if relic:
             item["relic"] = True
+        badges = icon_badges(rec.raw, kind)
+        if badges:
+            item["iconBadges"] = badges
         items.append(item)
         if progress and (n % 1500 == 0):
             step("アイテムを変換中... %d / %d" % (n, total), 0.5 + 0.35 * n / max(1, total))

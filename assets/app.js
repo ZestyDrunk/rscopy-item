@@ -173,21 +173,71 @@
     return relicBadge(it) + nonstandardBadge(it) + nxBadge(it);
   }
 
+  // ---------------- icon overlay badges (itemType.sad, 23 animations) ----------------
+  // The badge strip is 23 fixed 15x11 cells (index = RSCopy itemType.sad animation).
+  // 0 RARE, 1 UNIQUE, 2 SUPER, 3 QUEST, 4 DX, 5..14 EXTRA_10..1,
+  // 15 SPECIAL, 16 ABSOLUTE, 17 UNLIMITED, 18 SET, 19 ULTIMATE,
+  // 20 N (Nx/非規格), 21 P (costume P/Plus), 22 NT (unused in 2.4)
+  var ICON_BADGE_CELL_W = 15, ICON_BADGE_CELL_H = 11, ICON_BADGE_COUNT = 23;
+  var ICON_BADGE_META = {
+    0: { w: 9, h: 9, t: 'レア' },
+    1: { w: 9, h: 9, t: 'ユニーク' },
+    2: { w: 9, h: 9, t: 'スーパーユニーク' },
+    3: { w: 9, h: 9, t: 'クエスト' },
+    4: { w: 15, h: 9, t: 'DX' },
+    5: { w: 13, h: 11, t: 'エクストラ Rank10' },
+    6: { w: 13, h: 11, t: 'エクストラ Rank9' },
+    7: { w: 13, h: 11, t: 'エクストラ Rank8' },
+    8: { w: 13, h: 11, t: 'エクストラ Rank7' },
+    9: { w: 13, h: 11, t: 'エクストラ Rank6' },
+    10: { w: 13, h: 11, t: 'エクストラ Rank5' },
+    11: { w: 13, h: 11, t: 'エクストラ Rank4' },
+    12: { w: 13, h: 11, t: 'エクストラ Rank3' },
+    13: { w: 13, h: 11, t: 'エクストラ Rank2' },
+    14: { w: 13, h: 11, t: 'エクストラ Rank1' },
+    15: { w: 13, h: 11, t: 'エクストラ 特等' },
+    16: { w: 13, h: 11, t: 'エクストラ 最上' },
+    17: { w: 13, h: 11, t: 'エクストラ 至高' },
+    18: { w: 9, h: 9, t: 'セット' },
+    19: { w: 15, h: 9, t: 'ULTIMATE' },
+    20: { w: 13, h: 11, t: 'N（Nx・非規格）' },
+    21: { w: 9, h: 9, t: 'P（コスチューム）' },
+    22: { w: 15, h: 10, t: 'NT' }
+  };
+
+  function iconBadgeHtml(pos, idx, scale) {
+    var m = ICON_BADGE_META[idx];
+    if (!m) return '';
+    var style = 'width:' + (m.w * scale) + 'px;height:' + (m.h * scale) + 'px;' +
+      'background-size:' + (ICON_BADGE_COUNT * ICON_BADGE_CELL_W * scale) + 'px ' + (ICON_BADGE_CELL_H * scale) + 'px;' +
+      'background-position:' + (-idx * ICON_BADGE_CELL_W * scale) + 'px 0';
+    if (pos === 'br') style += ';right:' + scale + 'px;bottom:' + scale + 'px';
+    return '<span class="icon-badge badge-' + pos + '" style="' + style + '" title="' + esc(m.t) + '" aria-label="' + esc(m.t) + '"></span>';
+  }
+
   // ---------------- item icons (sprite sheet from iconItem.smi) ----------------
-  function iconHtml(shape, scale) {
+  function iconHtml(shape, scale, it) {
     scale = scale || 1;
     var ic = META.icons;
     var px = 34 * scale;
+    var icon;
     if (!ic || shape == null || shape < 0 || shape >= ic.count) {
-      return '<span class="item-icon item-icon-empty" style="width:' + px + 'px;height:' + px + 'px" aria-hidden="true"></span>';
+      icon = '<span class="item-icon item-icon-empty" style="width:' + px + 'px;height:' + px + 'px" aria-hidden="true"></span>';
+    } else {
+      var s = ic.size, col = shape % ic.cols, row = Math.floor(shape / ic.cols);
+      var cell = s * scale;
+      var style = 'width:' + cell + 'px;height:' + cell + 'px;' +
+        'background-image:url(' + ic.url + ');' +
+        'background-size:' + (ic.cols * cell) + 'px ' + (ic.rows * cell) + 'px;' +
+        'background-position:' + (-col * cell) + 'px ' + (-row * cell) + 'px';
+      icon = '<span class="item-icon" style="' + style + '" aria-hidden="true"></span>';
     }
-    var s = ic.size, col = shape % ic.cols, row = Math.floor(shape / ic.cols);
-    var cell = s * scale;
-    var style = 'width:' + cell + 'px;height:' + cell + 'px;' +
-      'background-image:url(' + ic.url + ');' +
-      'background-size:' + (ic.cols * cell) + 'px ' + (ic.rows * cell) + 'px;' +
-      'background-position:' + (-col * cell) + 'px ' + (-row * cell) + 'px';
-    return '<span class="item-icon" style="' + style + '" aria-hidden="true"></span>';
+    var badges = '';
+    if (it && it.iconBadges) {
+      if (it.iconBadges.tl != null) badges += iconBadgeHtml('tl', it.iconBadges.tl, scale);
+      if (it.iconBadges.br != null) badges += iconBadgeHtml('br', it.iconBadges.br, scale);
+    }
+    return '<span class="icon-wrap' + (scale > 1 ? ' icon-wrap-2' : '') + '" style="width:' + px + 'px;height:' + px + 'px">' + icon + badges + '</span>';
   }
 
   // ---------------- state ----------------
@@ -391,6 +441,7 @@
         isNx: raw.nxBase != null || String(raw.name || '').indexOf('[Nx]') !== -1,
         relic: !!raw.relic,
         nonstandard: !!raw.nonstandard,
+        iconBadges: raw.iconBadges || null,
         bfuVariants: (raw.bfuVariants && raw.bfuVariants.length ? raw.bfuVariants : null),
         nameColor: raw.nameColor || 'normal',
         coloredName: raw.coloredName || null,
@@ -790,7 +841,7 @@
   }
 
   function detailHtml(it, opts) {
-    var head = '<div class="detail-head">' + iconHtml(it.icon, 2) +
+    var head = '<div class="detail-head">' + iconHtml(it.icon, 2, it) +
       '<div class="detail-title">' +
       '<div class="d-name ' + nameColorClass(it) + '">' + nameHtml(it) + badgesHtml(it) + '</div>' +
       '<div class="d-badges">' + genderBadge(it.gender) + '<span class="type-tag">' + esc(it._type) + '</span></div>' +
@@ -831,7 +882,7 @@
       var html = pageData.map(function (it) {
         return '<tr class="item-row" data-id="' + it.id + '">' +
           '<td class="col-id">' + it.id + '</td>' +
-          '<td class="name-cell"><span class="caret">▸</span>' + iconHtml(it.icon, 1) + '<span class="name-text">' + esc(it.name) + '</span>' + badgesHtml(it) + '</td>' +
+          '<td class="name-cell"><span class="caret">▸</span>' + iconHtml(it.icon, 1, it) + '<span class="name-text">' + esc(it.name) + '</span>' + badgesHtml(it) + '</td>' +
           '<td class="col-type"><span class="type-tag">' + esc(it._type) + '</span></td>' +
           '<td class="col-gender">' + genderBadge(it.gender) + '</td>' +
           '<td class="col-num">' + (it.req || '-') + '</td>' +
@@ -845,7 +896,7 @@
       $('cardView').innerHTML = pageData.map(function (it) {
         var textOnly = (it.sections || []).map(function (s, i) { return sectionHtml(s, it, i); }).join('');
         return '<div class="item-card">' +
-          '<div class="c-head">' + iconHtml(it.icon, 2) +
+          '<div class="c-head">' + iconHtml(it.icon, 2, it) +
           '<div class="c-headtext"><div class="c-title ' + nameColorClass(it) + '">' + nameHtml(it) + badgesHtml(it) + '</div>' +
           '<div class="c-badges">' + genderBadge(it.gender) + '<span class="c-type">' + esc(it._type) + '</span></div></div></div>' +
           '<div class="c-sub">' + metaLineHtml(it) + '</div>' +
@@ -904,7 +955,7 @@
 
     var html = '<div class="cmp-col ' + (isNx ? 'cmp-nx' : 'cmp-base') + '">' +
       '<div class="cmp-col-top"><span class="cmp-tag ' + (isNx ? 'cmp-tag-nx' : 'cmp-tag-base') + '">' + (isNx ? 'Nx版' : 'ベース') + '</span></div>' +
-      '<div class="detail-head">' + iconHtml(it.icon, 2) +
+      '<div class="detail-head">' + iconHtml(it.icon, 2, it) +
       '<div class="detail-title"><div class="d-name ' + nameColorClass(it) + '">' + nameHtml(it) + '</div>' +
       '<div class="d-badges">' + gbadge + '<span class="type-tag">' + esc(it._type) + '</span></div>' +
       '<div class="d-meta">' + metaLineHtml(it, other, side) + '</div></div>' +
@@ -987,7 +1038,7 @@
     var col = CMP3_COLS.filter(function (c) { return c.key === side; })[0];
     var html = '<div class="cmp-col ' + col.col + '">' +
       '<div class="cmp-col-top"><span class="cmp-tag ' + col.tag + '">' + col.label + '</span></div>' +
-      '<div class="detail-head">' + iconHtml(it.icon, 2) +
+      '<div class="detail-head">' + iconHtml(it.icon, 2, it) +
       '<div class="detail-title"><div class="d-name ' + nameColorClass(it) + '">' + nameHtml(it) + badgesHtml(it) + '</div>' +
       '<div class="d-badges">' + genderBadge(it.gender) + '<span class="type-tag">' + esc(it._type) + '</span></div>' +
       '<div class="d-meta">' + metaLineHtml(it) + '</div></div>' +

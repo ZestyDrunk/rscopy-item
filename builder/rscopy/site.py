@@ -42,7 +42,7 @@ def write_site(
     shutil.copyfile(WEB_DIR / "index.html", out / "index.html")
     shutil.copyfile(WEB_DIR / "assets" / "style.css", out / "assets" / "style.css")
     shutil.copyfile(WEB_DIR / "assets" / "app.js", out / "assets" / "app.js")
-    for name in ("chest.svg", "icon.svg", "icon-256.png", "icon-64.png", "icon-32.png", "chest-256.png"):
+    for name in ("chest.svg", "icon.svg", "icon-256.png", "icon-64.png", "icon-32.png", "chest-256.png", "item-badges.png"):
         src = ASSETS_DIR / name
         if src.exists():
             shutil.copyfile(src, out / "assets" / name)

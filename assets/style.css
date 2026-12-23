@@ -307,11 +307,18 @@ tr.item-row:hover { background: #1b1820; }
 tr.item-row.open { background: #1c1811; }
 tr.item-row td.name-cell { font-weight: 600; color: var(--ink); }
 tr.item-row td.name-cell .name-text { vertical-align: middle; }
-tr.item-row td.name-cell .item-icon { margin-right: 7px; vertical-align: middle; }
+tr.item-row td.name-cell .icon-wrap { margin-right: 7px; vertical-align: middle; }
 
 /* ---------- item icons ---------- */
+.icon-wrap {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  vertical-align: middle;
+  line-height: 0;
+}
 .item-icon {
-  display: inline-block;
+  display: block;
   flex: 0 0 auto;
   background-color: #0b0b0d;
   background-repeat: no-repeat;
@@ -319,9 +326,23 @@ tr.item-row td.name-cell .item-icon { margin-right: 7px; vertical-align: middle;
   image-rendering: crisp-edges;
   border-radius: 4px;
   box-shadow: 0 0 0 1px #4d3f25, 0 1px 3px rgba(0, 0, 0, 0.55);
-  vertical-align: middle;
 }
 .item-icon-empty { background: #141216; box-shadow: inset 0 0 0 1px #3d3526; }
+
+/* ---------- icon overlay badges (RSCopy 2.4 itemType.sad) ---------- */
+.icon-badge {
+  position: absolute;
+  z-index: 2;
+  display: block;
+  background-image: url(item-badges.png);
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  pointer-events: auto;
+}
+.icon-badge.badge-tl { left: 0; top: 0; }
+.icon-badge.badge-br { right: 1px; bottom: 1px; }
+.icon-wrap-2 .icon-badge.badge-br { right: 2px; bottom: 2px; }
 
 /* ---------- badges ---------- */
 .gbadge {
