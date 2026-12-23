@@ -53,7 +53,7 @@ def run_cli(argv) -> int:
     print("items   :", len(r.items))
     print("prefixes:", len(r.prefixes))
     ic = r.meta.get("icons")
-    print("icons   :", ("%s icons (%sx%s sheet)" % (ic.get("count"), ic.get("cols"), ic.get("rows"))) if ic else "none")
+    print("icons   :", ("%s icons (%sx%s grid, %sx%s tiles)" % (ic.get("count"), ic.get("cols"), ic.get("rows"), ic.get("tileCols"), ic.get("tileRows"))) if ic else "none")
     for w in r.warnings:
         print("warning :", w)
     print("index   :", res["files"]["index"])

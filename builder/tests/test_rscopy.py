@@ -633,6 +633,25 @@ def main() -> int:
           and "item-badges.png" in web_css and ".icon-badge" in web_css
           and ".icon-wrap" in web_css and "steps(21)" in web_css
           and "badge-frames-1" in web_css and "prefers-reduced-motion" not in web_css)
+    check("icon performance: visible-only badge animation + lazy detail rows",
+          "function syncBadges" in web_app and "IntersectionObserver" in web_app
+          and "rootMargin: '120px 0px 120px 0px'" in web_app
+          and ".icon-badge.badge-anim" in web_css
+          and ".icon-wrap-2 .icon-badge.badge-anim" in web_css
+          and "animation:" not in web_css.split(".icon-badge {")[1].split("}")[0]
+          and "content-visibility: auto" in web_css
+          and "if (box && !box.firstChild)" in web_app
+          and "document.querySelectorAll('.icon-badge')" in web_app
+          and "syncBadges();" in web_app)
+    with open(smi.__file__, encoding="utf-8") as f:
+        smi_src = f.read()
+    check("icon tiles: build_tiles generates tile PNGs + web app loads tiles per icon",
+          callable(getattr(smi, "build_tiles", None))
+          and "def build_tiles" in smi_src and "tileCols" in smi_src
+          and "assets/item-icons/tile-{x}-{y}.png" in smi_src
+          and "ic.tile && ic.url && ic.url.indexOf('{x}') !== -1" in web_app
+          and "ic.url.replace('{x}', tc).replace('{y}', tr)" in web_app
+          and "content-visibility: auto" in web_css)
     check("comparison highlight colours high-contrast on dark cards",
           "background: #3b1216" in web_css and "background: #3b2608" in web_css
           and "background: #0c3b2c" in web_css and "color: #ffe3e3" in web_css

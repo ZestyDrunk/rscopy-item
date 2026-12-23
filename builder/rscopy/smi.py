@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""SMI image bank reader (RSCopy ``data/Misc/iconItem.smi``) and sprite sheet builder.
+"""SMI image bank reader (RSCopy ``data/Misc/iconItem.smi``) and sprite sheet / tile builder.
 
 Format (see RS_Viewer ``formats/smi.js`` / 2019build ``cSMI::load``)::
 
@@ -16,6 +16,7 @@ colour key on black).
 """
 from __future__ import annotations
 
+import os
 import struct
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
@@ -158,3 +159,45 @@ def build_sheet(smi: SmiFile, png_path: str, cols: int = 80, cell: Optional[int]
         sheet.paste(tile, ((i % cols) * size, (i // cols) * size))
     sheet.save(png_path, "PNG", optimize=True)
     return {"cols": cols, "rows": rows, "size": size, "count": smi.count, "url": "assets/" + png_path.replace("\\", "/").split("/")[-1]}
+
+
+def build_tiles(smi: SmiFile, out_dir: str, cols: int = 80, tile: int = 16, cell: Optional[int] = None) -> dict:
+    """Pack all images into ``tile`` x ``tile`` icon PNGs (row-major grid).
+
+    One 2720x2278 sheet costs ~135 ms to decode even when a page only shows
+    a handful of icons.  Splitting the same pixels into small tile PNGs lets
+    the browser decode only the tiles referenced by visible icons (the URL
+    template is ``url`` with ``{x}``/``{y}`` tile coordinates).
+    """
+    from PIL import Image
+
+    if smi.count < 1:
+        raise SmiError("SMI has no images")
+    w0, h0, _, _ = smi.image_rect(0)
+    size = cell or max(w0, h0)
+    rows = (smi.count + cols - 1) // cols
+    sheet = Image.new("RGBA", (cols * size, rows * size), (0, 0, 0, 0))
+    for i in range(smi.count):
+        im = smi.image(i)
+        tile_im = Image.frombuffer("RGBA", (im.width, im.height), im.pixels, "raw", "RGBA", 0, 1)
+        if im.width != size or im.height != size:
+            canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+            canvas.alpha_composite(tile_im, (0, 0))
+            tile_im = canvas
+        sheet.paste(tile_im, ((i % cols) * size, (i // cols) * size))
+    os.makedirs(out_dir, exist_ok=True)
+    tile_cols = (cols + tile - 1) // tile
+    tile_rows = (rows + tile - 1) // tile
+    tw_px, th_px = tile * size, tile * size
+    for tc in range(tile_cols):
+        for tr in range(tile_rows):
+            x0, y0 = tc * tw_px, tr * th_px
+            x1, y1 = min(x0 + tw_px, cols * size), min(y0 + th_px, rows * size)
+            sheet.crop((x0, y0, x1, y1)).save(
+                os.path.join(out_dir, "tile-%d-%d.png" % (tc, tr)), "PNG", optimize=True
+            )
+    return {
+        "cols": cols, "rows": rows, "size": size, "count": smi.count,
+        "tile": tile, "tileCols": tile_cols, "tileRows": tile_rows,
+        "url": "assets/item-icons/tile-{x}-{y}.png",
+    }

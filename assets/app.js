@@ -277,10 +277,24 @@
     } else {
       var s = ic.size, col = shape % ic.cols, row = Math.floor(shape / ic.cols);
       var cell = s * scale;
-      var style = 'width:' + cell + 'px;height:' + cell + 'px;' +
-        'background-image:url(' + ic.url + ');' +
-        'background-size:' + (ic.cols * cell) + 'px ' + (ic.rows * cell) + 'px;' +
-        'background-position:' + (-col * cell) + 'px ' + (-row * cell) + 'px';
+      var style;
+      if (ic.tile && ic.url && ic.url.indexOf('{x}') !== -1) {
+        // Icons are stored in small tile PNGs; only the tiles used by visible
+        // icons are decoded (a single full-sheet PNG was ~135ms on every load).
+        var tc = Math.floor(col / ic.tile), tr = Math.floor(row / ic.tile);
+        var lc = col % ic.tile, lr = row % ic.tile;
+        var tw = Math.min(ic.tile, ic.cols - tc * ic.tile) * cell;
+        var th = Math.min(ic.tile, ic.rows - tr * ic.tile) * cell;
+        style = 'width:' + cell + 'px;height:' + cell + 'px;' +
+          'background-image:url(' + ic.url.replace('{x}', tc).replace('{y}', tr) + ');' +
+          'background-size:' + tw + 'px ' + th + 'px;' +
+          'background-position:' + (-lc * cell) + 'px ' + (-lr * cell) + 'px';
+      } else {
+        style = 'width:' + cell + 'px;height:' + cell + 'px;' +
+          'background-image:url(' + ic.url + ');' +
+          'background-size:' + (ic.cols * cell) + 'px ' + (ic.rows * cell) + 'px;' +
+          'background-position:' + (-col * cell) + 'px ' + (-row * cell) + 'px';
+      }
       icon = '<span class="item-icon" style="' + style + '" aria-hidden="true"></span>';
     }
     var badges = '';
@@ -289,6 +303,46 @@
       if (it.iconBadges.br != null) badges += iconBadgeHtml('br', it.iconBadges.br, scale);
     }
     return '<span class="icon-wrap' + (scale > 1 ? ' icon-wrap-2' : '') + '" style="width:' + px + 'px;height:' + px + 'px">' + icon + badges + '</span>';
+  }
+
+  // ---------------- badge animation: only for badges near the viewport ----------------
+  // Animating background-position-x repaints on the main thread every frame.
+  // With hundreds of badges per page that keeps the browser busy even for rows
+  // far outside the viewport, so `.badge-anim` is toggled via IntersectionObserver.
+  var badgeObserver = null;
+  var badgeTargets = [];
+  function ensureBadgeObserver() {
+    if (badgeObserver || typeof IntersectionObserver === 'undefined') return badgeObserver;
+    badgeObserver = new IntersectionObserver(function (entries) {
+      for (var i = 0; i < entries.length; i++) {
+        var en = entries[i];
+        en.target.classList.toggle('badge-anim', en.isIntersecting);
+      }
+    }, { rootMargin: '120px 0px 120px 0px' });
+    return badgeObserver;
+  }
+  // Observe newly inserted badges and release ones that left the DOM.
+  function syncBadges() {
+    var badges = document.querySelectorAll('.icon-badge');
+    if (!ensureBadgeObserver()) {
+      for (var i = 0; i < badges.length; i++) badges[i].classList.add('badge-anim');
+      return;
+    }
+    var keep = [];
+    for (var k = 0; k < badgeTargets.length; k++) {
+      var old = badgeTargets[k];
+      if (old.isConnected) keep.push(old);
+      else badgeObserver.unobserve(old);
+    }
+    for (var j = 0; j < badges.length; j++) {
+      var b = badges[j];
+      if (b.__badgeObserved) continue;
+      b.__badgeObserved = true;
+      b.classList.remove('badge-anim');
+      badgeObserver.observe(b);
+      keep.push(b);
+    }
+    badgeTargets = keep;
   }
 
   // ---------------- state ----------------
@@ -641,7 +695,17 @@
       if (!tr) return;
       tr.classList.toggle('open');
       var detail = tr.nextElementSibling;
-      if (detail && detail.classList.contains('detail-row')) detail.classList.toggle('open');
+      if (!detail || !detail.classList.contains('detail-row')) return;
+      if (detail.classList.toggle('open')) {
+        var box = detail.querySelector('.detail-box');
+        if (box && !box.firstChild) {
+          // Build the detail lazily on first open; generating detailHtml for
+          // every collapsed row up front made large pages slow to render.
+          var it = state.byId[parseInt(tr.getAttribute('data-id'), 10)];
+          if (it) box.innerHTML = detailHtml(it);
+          syncBadges();
+        }
+      }
     });
   }
 
@@ -940,9 +1004,10 @@
           '<td class="col-num">' + (it.req || '-') + '</td>' +
           '<td class="col-num">' + dropLabel(it.drop) + '</td>' +
           '</tr>' +
-          '<tr class="detail-row" data-detail="' + it.id + '"><td colspan="6"><div class="detail-box">' + detailHtml(it) + '</div></td></tr>';
+          '<tr class="detail-row" data-detail="' + it.id + '"><td colspan="6"><div class="detail-box"></div></td></tr>';
       }).join('');
       $('tableBody').innerHTML = html;
+      syncBadges();
       $('emptyMessage').hidden = total !== 0;
     } else {
       $('cardView').innerHTML = pageData.map(function (it) {
@@ -956,6 +1021,7 @@
           '<div class="c-sections">' + textOnly + '</div>' +
           '</div>';
       }).join('');
+      syncBadges();
     }
     renderPager($('pagination'), total, state.page, size, function (p) { state.page = p; render(); writeUrlState(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
   }
@@ -1178,6 +1244,7 @@
     var modal = $('itemModal');
     var body = modal.querySelector('.modal-body');
     body.innerHTML = compareHtml(base, nx);
+    syncBadges();
     modal.classList.remove('compare3');
     modal.classList.add('compare');
     modal.hidden = false;
@@ -1198,6 +1265,7 @@
     var modal = $('itemModal');
     var body = modal.querySelector('.modal-body');
     body.innerHTML = compareThreeHtml(normal, relic, nx);
+    syncBadges();
     modal.classList.add('compare', 'compare3');
     modal.hidden = false;
     document.body.classList.add('modal-open');
@@ -1223,6 +1291,7 @@
     var modal = $('itemModal');
     var body = modal.querySelector('.modal-body');
     body.innerHTML = detailHtml(it, { modal: true });
+    syncBadges();
     modal.classList.remove('compare', 'compare3');
     modal.hidden = false;
     document.body.classList.add('modal-open');

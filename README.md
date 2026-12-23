@@ -47,7 +47,7 @@ python builder/build_item_site.py --cli --game-dir C:\RSCopy --out .
 python builder/build_item_site.py --cli --item <item_utf8.dat> --llt <japanese.llt> --catalog <catalog.json> --icon-smi <iconItem.smi> --game-dir <RSCopy> --out <出力先>
 ```
 
-必要なもの: Python 3.10 以上（3.13 で確認）＋ **Pillow**（`iconItem.smi` を PNG スプライトシートへ変換するため）。
+必要なもの: Python 3.10 以上（3.13 で確認）＋ **Pillow**（`iconItem.smi` を PNG タイルへ変換するため）。
 Pillow がない場合もアイコン以外は生成できます（警告を出して続行）。tkinter は Python 標準です。
 
 ---
@@ -59,7 +59,7 @@ Pillow がない場合もアイコン以外は生成できます（警告を出�
   index.html            2 タブ（アイテム / オプション）＋ アイテム詳細モーダル
   assets/
     style.css, app.js
-    item-icons.png      アイテムアイコン（iconItem.smi 5,300 枚、80 列 × 67 行の 34px タイル）
+    item-icons/         アイテムアイコン タイル PNG（iconItem.smi 5,300 枚、80列×67行を 16×16 アイコンの 5×5 タイルに分割。1 タイル 544px 角、34px セル）
     item-badges.png     アイコンオーバーレイバッジ（RSCopy 2.4 itemType.sad 23種 × 21フレーム、15×11px セル、315×253px）
     chest.svg           ヘッダーの宝箱アイコン
     icon.svg / icon-*.png  favicon・アプリアイコン
@@ -92,9 +92,13 @@ Pillow がない場合もアイコン以外は生成できます（警告を出�
     - データは `iconBadges: {tl, br}`（`itemType.sad` のアニメーション番号）として `items.js` に保持。
     - 一覧は 34px 等倍、カード・詳細・比較は 68px の 2 倍表示（`image-rendering: pixelated`）。
     - バッジにカーソルをホバーすると、黒金ツールチップで **バッジ名と意味** を表示します（内部処理の判定条件などは表示しません。`title` の簡易表示も使わない）。
-    - 各バッジはゲーム内と同じ **21フレーム・12fps（1.75秒ループ）のスプライトアニメーション** を CSS `steps(21)` で常時再生します。
+    - 各バッジはゲーム内と同じ **21フレーム・12fps（1.75秒ループ）のスプライトアニメーション** を CSS `steps(21)` で再生します。
+      画面内（上下 120px の余白を含む）に見えているバッジだけを `IntersectionObserver` で `.badge-anim` にして再生し、画面外は停止します
+      （`prefers-reduced-motion` による停止は行いません）。
     - `NT`（anm 22）は RSCopy 2.4 exe の描画コードから参照が見つからず未使用扱い。`RARE`（0）・一般的な `SUPER`（2）・`SET`（18）は
       接頭辞・インスタンス依存のためベースアイテムには原則表示されません。
+  - 描画負荷対策: リストの展開詳細（`detailHtml`）は行を開いたときに遅延描画します。カードは `content-visibility: auto` で画面外をスキップし、
+    アイコンは可視分のタイル PNG だけをデコードします（詳細は 3.3.2 参照）。
   - 行クリック・カード・モーダルでツールチップ風の詳細を表示。RSCopy 2.4 のツールチップ生成（`FUN_1402b6c90`）と同じく、
     オプション類は独立セクションにせず **基本情報** にまとめて表示します。構成は
     **基本情報**（基本ステータス: 耐久力／ミニペットエサ分類／攻撃力・攻撃速度／射程 →
@@ -329,8 +333,14 @@ RSCopy 2.4 クライアントのローダ（`FUN_14035cce0`）は、レコード
 ### 3.3.2 アイテムアイコン（`data/Misc/iconItem.smi`）
 
 - 60B ヘッダ + `i32 bpp` + `i32 count` + `offsets[count+1]`。16bpp は WORD 単位オフセット、各画像は `u16 w, u16 h` + `w*h` の RGB555。
-- 5,300 枚（34×34）。カラー 0 を透明扱い、`(v<<3)|(v>>2)` で RGB888 に変換し、80 列のタイル（80×67 = 2720×2278px）へ貼った
-  `assets/item-icons.png` を生成します。アイテムの `shape`（+138）がそのまま画像インデックスです（14,494 件で有効、残り 10 件は 65535）。
+- 5,300 枚（34×34）。カラー 0 を透明扱い、`(v<<3)|(v>>2)` で RGB888 に変換し、80 列 × 67 行のグリッドに並べます。
+  アイテムの `shape`（+138）がそのまま画像インデックスです（14,494 件で有効、残り 10 件は 65535）。
+- 出力は 16×16 アイコン単位の **タイル PNG 25 枚**（`assets/item-icons/tile-{x}-{y}.png`、5×5、1 枚 544px 角・約 0.4〜0.55MB、合計約 9.2MB）。
+  - 以前は 2720×2278px・9.5MB の単一 PNG（展開 23.6MB）で、ページを開くたびに約 135ms のデコードが発生していました。
+    タイル分割により、初期表示で必要な 4〜8 タイル（各 7〜8ms）だけをデコードします。
+  - `meta.js` の `icons` は `{cols, rows, size, count, tile, tileCols, tileRows, url: "assets/item-icons/tile-{x}-{y}.png"}`。
+    `app.js` の `iconHtml()` が `shape` からタイル座標とタイル内の位置を計算して参照します。
+  - 256 色パレット PNG は色数不足（ユニーク色 32,410）、WebP lossless は 6.75MB だがデコードがむしろ遅い（150〜173ms）ため不採用。
 
 ### 3.4 テキスト（日本語化）
 
@@ -462,14 +472,14 @@ RSCopy はデータ本体に韓国語（またはプレースホルダ）を持�
 - 非規格オプション（非規格装備に付く個体オプション）・称号オプション・錬成オプション・実績・強化情報・魔力注入・着用後情報は個体依存のため表示しません（公式ツールチップの参考項目のうち個体依存のもの）。
   非規格装備そのもの（204件）は通常のアイテムとして基本情報を表示し、クイック絞り込み `非規格` で抽出できます。
 - カスタムアイテム（6,421）・セット（37）・ピース（179）・`item_option_open.dat` 等の関連データは件数確認のみでサイト未掲載。
-- アイテムアイコンのスプライトシート `item-icons.png` は約 9.5MB あります（GitHub 公開時はそのまま置けますが、転送量に注意）。
+- アイテムアイコンはタイル PNG 25 枚（`assets/item-icons/`、合計約 9.2MB、1 枚約 0.4〜0.55MB）で、可視分のみオンデマンドに読み込まれます。
 - `catalog.json` は 2.4 beta のもの。将来バージョンで形式が変わった場合は要更新。
 
 ## 5. アイコン
 
 - サイトアイコン: `locked-chest` by **Lorc** — <https://game-icons.net/> （CC BY 3.0）、色を宝箱風の金色に変更して使用。
   `assets/chest.svg` / `icon.svg` / `icon-*.png` はこのアイコンから生成しています。
-- アイテムアイコン: RSCopy 付属の `data/Misc/iconItem.smi` を変換して使用（`assets/item-icons.png`）。
+- アイテムアイコン: RSCopy 付属の `data/Misc/iconItem.smi` を変換して使用（`assets/item-icons/tile-{x}-{y}.png`、5×5 タイル）。
 
 ## 6. RSCopy アップデート時の再解析・改修メモ
 

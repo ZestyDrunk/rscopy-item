@@ -47,15 +47,21 @@ def write_site(
         if src.exists():
             shutil.copyfile(src, out / "assets" / name)
 
-    # ---- item icon sprite sheet (iconItem.smi -> assets/item-icons.png) ----
+    # ---- item icon tiles (iconItem.smi -> assets/item-icons/tile-X-Y.png) ----
+    # Small tile PNGs are decoded on demand for visible icons only; the old
+    # single 9.5MB sheet took ~135ms to decode even for a few icons.
     icons = None
+    icons_dir = out / "assets" / "item-icons"
+    if icons_dir.exists():
+        shutil.rmtree(icons_dir)
+    old_sheet = out / "assets" / "item-icons.png"
+    if old_sheet.exists():
+        old_sheet.unlink()
     if icon_smi_path and os.path.exists(icon_smi_path):
         step("アイテムアイコンを変換中...", 0.15)
         try:
             smi = smi_mod.load(icon_smi_path)
-            png_path = str(out / "assets" / "item-icons.png")
-            info = smi_mod.build_sheet(smi, png_path, cols=ICON_COLS)
-            info["url"] = "assets/item-icons.png"
+            info = smi_mod.build_tiles(smi, str(icons_dir), cols=ICON_COLS)
             icons = info
         except Exception as ex:  # icons are optional; keep building without them
             result.warnings.append("アイテムアイコンを作成できませんでした: %s" % ex)
@@ -74,7 +80,7 @@ def write_site(
         "items_js": str(out / "data" / "items.js"),
         "prefixes_js": str(out / "data" / "prefixes.js"),
         "meta_js": str(out / "data" / "meta.js"),
-        "icons_png": str(out / "assets" / "item-icons.png") if icons else "",
+        "icons_dir": str(icons_dir) if icons else "",
     }
 
 

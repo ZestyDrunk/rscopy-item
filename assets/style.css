@@ -341,9 +341,10 @@ tr.item-row td.name-cell .icon-wrap { margin-right: 7px; vertical-align: middle;
   image-rendering: crisp-edges;
   pointer-events: auto;
   cursor: help;
-  animation: badge-frames-1 1.75s steps(21) infinite;
 }
-.icon-wrap-2 .icon-badge { animation-name: badge-frames-2; }
+/* Only badges near the viewport are animated (see refreshBadges in app.js). */
+.icon-badge.badge-anim { animation: badge-frames-1 1.75s steps(21) infinite; }
+.icon-wrap-2 .icon-badge.badge-anim { animation-name: badge-frames-2; }
 .icon-badge.badge-tl { left: 0; top: 0; }
 .icon-badge.badge-br { right: 1px; bottom: 1px; }
 .icon-wrap-2 .icon-badge.badge-br { right: 2px; bottom: 2px; }
@@ -511,7 +512,7 @@ tr.detail-row td { padding: 8px 14px 16px 30px; border-bottom: 1px solid var(--g
 
 /* ---------- card view ---------- */
 .card-grid { display: none; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 20px 20px; margin: 18px 10px 8px 8px; }
-.card-grid .item-card { padding: 14px 15px 12px; display: flex; flex-direction: column; gap: 7px; }
+.card-grid .item-card { padding: 14px 15px 12px; display: flex; flex-direction: column; gap: 7px; content-visibility: auto; contain-intrinsic-size: auto 360px; }
 .item-card .c-head { display: flex; align-items: center; gap: 10px; }
 .item-card .c-headtext { min-width: 0; flex: 1; }
 .item-card .c-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 3px; }
