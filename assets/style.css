@@ -480,6 +480,9 @@ tr.item-row td.name-cell .limit-badges { margin-top: 3px; }
 }
 .limit-legend-title { font-weight: 700; color: #b7a47c; letter-spacing: 0.03em; }
 .limit-legend-items { display: flex; flex-wrap: wrap; gap: 4px 5px; align-items: center; }
+.lbadge.legend-btn { cursor: pointer; font-family: inherit; line-height: 1.5; appearance: none; }
+.lbadge.legend-btn:hover { border-color: var(--gold-bright); color: #fff3cf; }
+.lbadge.legend-btn.active { box-shadow: 0 0 0 1px var(--gold-bright), 0 0 8px rgba(201, 164, 92, 0.4); color: #fff3cf; filter: brightness(1.18); }
 .limit-legend-note { color: var(--muted); }
 .badge-tip-head .lbadge { cursor: default; }
 .type-tag {

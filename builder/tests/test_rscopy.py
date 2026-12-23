@@ -761,6 +761,17 @@ def main() -> int:
           and "data-limit=\"' + k + '\"" in web_app and "title=\"" not in web_app.split("function limitBadgeHtml")[1].split("function limitBadgesHtml")[0]
           and "limitBadgesBar(it)" in web_app.split("function render()")[1].split("function renderPager")[0]
           and "limitBadgesBar(it)" in web_app.split("function detailHtml")[1].split("function updateQuickHint")[0])
+    check("restriction badge legend click filters items by badge",
+          "function buildLimitLegend" in web_app and "function syncLegendButtons" in web_app
+          and "function setLimitFilter" in web_app and "legend-btn" in web_app
+          and "data-legend-limit" in web_app and "aria-pressed" in web_app
+          and "button[data-legend-limit]" in web_app and "state.limit" in web_app
+          and "if (limit && (!it.limits || it.limits.indexOf(limit) === -1)) return false;" in web_app
+          and "desc.push('制限='" in web_app
+          and ".lbadge.legend-btn" in web_css and ".lbadge.legend-btn.active" in web_css
+          and "クリックでそのバッジが付いたアイテムだけを表示します" in web_index
+          and "if (state.limit) add('lim', state.limit);" in web_app
+          and "state.limit = (p.lim && LIMIT_BADGE_META[p.lim]) ? p.lim : '';" in web_app)
     check("restriction badge legend (sample badges + hover detail)",
           "LIMIT_BADGE_ORDER" in web_app and "function buildLimitLegend" in web_app
           and "buildLimitLegend();" in web_app and "limitLegendItems" in web_app

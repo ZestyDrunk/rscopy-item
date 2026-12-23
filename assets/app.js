@@ -202,11 +202,27 @@
     var h = limitBadgesHtml(it);
     return h ? '<div class="limit-badges">' + h + '</div>' : '';
   }
-  // Legend (sample badges) at the bottom of the filter card; hover shows the meaning.
+  // Legend at the bottom of the filter card: hover shows the meaning, click filters by that badge.
   function buildLimitLegend() {
     var box = $('limitLegendItems');
     if (!box) return;
-    box.innerHTML = LIMIT_BADGE_ORDER.map(limitBadgeHtml).join('');
+    box.innerHTML = LIMIT_BADGE_ORDER.map(function (k) {
+      var m = LIMIT_BADGE_META[k];
+      if (!m) return '';
+      return '<button type="button" class="lbadge lb-' + k + ' legend-btn" data-limit="' + k + '" data-legend-limit="' + k + '" aria-pressed="false">' + esc(m.t) + '</button>';
+    }).join('');
+  }
+  function syncLegendButtons() {
+    Array.prototype.forEach.call(document.querySelectorAll('#limitLegendItems button[data-legend-limit]'), function (b) {
+      var on = b.getAttribute('data-legend-limit') === state.limit;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  function setLimitFilter(k) {
+    state.limit = (state.limit === k) ? '' : k;
+    syncLegendButtons();
+    runFilter();
   }
 
   // ---------------- icon overlay badges (itemType.sad, 23 animations) ----------------
@@ -394,7 +410,7 @@
     items: [], byId: {}, filtered: [],
     page: 1, pageSize: 50, view: 'list', tab: 'item',
     sort: { key: 'id', asc: true },
-    quick: '', modalId: null, compare: null, bfuCompare: null, filterDesc: []
+    quick: '', limit: '', modalId: null, compare: null, bfuCompare: null, filterDesc: []
   };
   var opsState = { all: [], filtered: [], page: 1, pageSize: 50, view: 'table' };
   var suppressSync = false;
@@ -443,6 +459,7 @@
     var drop = dropRaw === '' ? NaN : parseInt(dropRaw, 10);
     if (!isNaN(drop)) add('drop', drop);
     if ($('qExcludeQuest').checked) add('xq', '1');
+    if (state.limit) add('lim', state.limit);
     if (state.quick) add('quick', state.quick);
     if (state.view !== 'list') add('view', state.view);
     if (state.sort.key !== 'id' || !state.sort.asc) {
@@ -515,6 +532,8 @@
     }
     if (p.drop != null && /^\d+$/.test(p.drop)) $('qDrop').value = String(parseInt(p.drop, 10));
     $('qExcludeQuest').checked = p.xq === '1';
+    state.limit = (p.lim && LIMIT_BADGE_META[p.lim]) ? p.lim : '';
+    syncLegendButtons();
     state.quick = '';
     if (p.quick && (META.quickFilters || []).some(function (f) { return f.id === p.quick; })) state.quick = p.quick;
     syncQuickButtons();
@@ -739,6 +758,12 @@
       if (b) setQuickFilter(b.getAttribute('data-quick'));
     });
 
+    // Clicking a restriction badge in the legend filters to items with that badge (toggle).
+    $('limitLegendItems').addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('button[data-legend-limit]') : null;
+      if (b) setLimitFilter(b.getAttribute('data-legend-limit'));
+    });
+
     // Clickable req-level links in the quick hint (非規格 + 要求Lv 1250/1500/1750)
     $('quickHint').addEventListener('click', function (e) {
       var b = e.target && e.target.closest ? e.target.closest('button[data-req]') : null;
@@ -783,6 +808,8 @@
     $('qReqMin').checked = false;
     $('qDrop').value = '';
     $('qExcludeQuest').checked = false;
+    state.limit = '';
+    syncLegendButtons();
   }
 
   function resetFilters() {
@@ -829,6 +856,7 @@
     var qDropRaw = $('qDrop').value.trim();
     var qDrop = qDropRaw === '' ? null : parseInt(qDropRaw, 10);
     var quick = state.quick;
+    var limit = state.limit;
     var qJobAll = $('qJobAll').checked;
     var qExcludeQuest = $('qExcludeQuest').checked;
     var ALL_JOBS = 0x3FFFFFF;
@@ -853,6 +881,7 @@
       }
       if (qDrop !== null && !isNaN(qDrop) && it.drop !== qDrop) return false;
       if (qExcludeQuest && it.limits && it.limits.indexOf('quest') !== -1) return false;
+      if (limit && (!it.limits || it.limits.indexOf(limit) === -1)) return false;
       if (quick) {
         if (!it.q.length || it.q.indexOf(quick) === -1) return false;
       }
@@ -867,6 +896,7 @@
     if (qReq !== null && !isNaN(qReq)) desc.push('要求Lv' + (qReqMin ? '≥' : '=') + qReq);
     if (qDrop !== null && !isNaN(qDrop)) desc.push('DropLv=' + qDrop);
     if (qExcludeQuest) desc.push('クエスト関連を除く');
+    if (limit) desc.push('制限=' + (LIMIT_BADGE_META[limit] ? LIMIT_BADGE_META[limit].t : limit));
     if (quick) {
       var qf = (META.quickFilters || []).filter(function (f) { return f.id === quick; })[0];
       desc.push('クイック=' + (qf ? qf.label : quick));
@@ -1141,6 +1171,7 @@
     $('itemStats').innerHTML = '表示中: <b>' + total.toLocaleString() + '</b> / 全 <b>' + state.items.length.toLocaleString() + '</b> 件' +
       '　（' + state.page + ' / ' + pages + ' ページ）' + fdesc;
     updateQuickHint();
+    syncLegendButtons();
     updateEmptyMessage(total);
     var isEmpty = total === 0;
 
