@@ -727,8 +727,9 @@
     $('btnList').addEventListener('click', function () { setView('list'); });
     $('btnCard').addEventListener('click', function () { setView('card'); });
     $('btnReset').addEventListener('click', resetFilters);
-    $('btnCopyNames').addEventListener('click', function () { copyNames('btnCopyNames'); });
-    $('btnCopyUrl').addEventListener('click', function () {
+    // URLコピー・名称のみコピーは HTML 側で一時非表示（コメントアウト）中。再有効化時も安全に動くよう null チェック付き。
+    if ($('btnCopyNames')) $('btnCopyNames').addEventListener('click', function () { copyNames('btnCopyNames'); });
+    if ($('btnCopyUrl')) $('btnCopyUrl').addEventListener('click', function () {
       writeUrlState();
       copyText(location.href, $('btnCopyUrl'), 'コピー完了!');
     });

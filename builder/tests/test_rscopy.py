@@ -664,6 +664,13 @@ def main() -> int:
           'id="btnCopyUrl"' in web_index
           and "function readUrlParams" in web_app and "function currentUrlParams" in web_app
           and "function writeUrlState" in web_app and "function applyUrlState" in web_app)
+    _lines = web_index.splitlines()
+    _ci = [i for i, l in enumerate(_lines) if 'id="btnCopyUrl"' in l][0]
+    _ni = [i for i, l in enumerate(_lines) if 'id="btnCopyNames"' in l][0]
+    check("URL copy / copy names buttons commented out with null-safe bindings",
+          any("<!--" in _lines[j] for j in range(max(0, _ci - 2), _ci + 1))
+          and any("-->" in _lines[j] for j in range(_ni + 1, min(len(_lines), _ni + 4)))
+          and "if ($('btnCopyUrl'))" in web_app and "if ($('btnCopyNames'))" in web_app)
     check("DropLv shows raw value (no 9999/0 -> '-' replacement)",
           "function dropLabel" in web_app
           and "(v === 9999 || v === 0) ? '-'" not in web_app)
