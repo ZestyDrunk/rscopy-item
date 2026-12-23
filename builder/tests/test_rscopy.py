@@ -456,11 +456,37 @@ def main() -> int:
           all(it.get("q") == ["hikikaku"] for it in res.items if it["req"] == 1750),
           [(it["id"], it.get("q")) for it in res.items if it["req"] == 1750][:3])
 
+    # RSCopy 2.4 in-game colours (item name / tooltip palette)
+    nc = {it["id"]: it.get("nameColor") for it in res.items}
+    check("name colours: Nx=REDBROWN, 非規格=MINT, unique=GOLDYELLOW, normal=WHITE",
+          nc[4911] == "nx" and nc[14200] == "mint" and nc[8818] == "unique" and nc[0] == "normal"
+          and sum(1 for it in res.items if it.get("nameColor") == "nx") == 1545
+          and sum(1 for it in res.items if it.get("nameColor") == "mint") == 204
+          and sum(1 for it in res.items if it.get("nameColor") == "unique") == 2257,
+          {k: sum(1 for v in nc.values() if v == k) for k in ("normal", "unique", "nx", "mint")})
+    check("nonstandard flag on 非規格 items",
+          all(it.get("nonstandard") is True for it in res.items if "hikikaku" in (it.get("q") or []))
+          and sum(1 for it in res.items if it.get("nonstandard")) == 204)
+    colored_lines = sum(len(it.get("colored") or {}) for it in res.items)
+    check("LLT colour tags preserved on effect lines",
+          colored_lines == 784
+          and "<c:LTYELLOW>" in (items[169].get("colored") or {}).get("1:1", "")
+          and items[169]["sections"][1][1][1] == "ダメージリターン 40％",
+          (colored_lines, items[169].get("colored")))
+    check("colour-tagged item names keep raw tags (base name + coloured suffix)",
+          items[4497]["name"] == "希望の指輪[ファイア]"
+          and items[4497].get("coloredName") == "希望の指輪<c:WHITE>[ファイア]<n>"
+          and items[4497].get("nameColor") == "unique"
+          and items[4846].get("coloredName") == "休息の植木鉢<c:LTORANGE>[サンフラワー]<n>"
+          and sum(1 for it in res.items if it.get("coloredName")) == 147)
+
     # shareable URL state (web assets)
     with open(os.path.join(TOOL_DIR, "web", "index.html"), encoding="utf-8") as f:
         web_index = f.read()
     with open(os.path.join(TOOL_DIR, "web", "assets", "app.js"), encoding="utf-8") as f:
         web_app = f.read()
+    with open(os.path.join(TOOL_DIR, "web", "assets", "style.css"), encoding="utf-8") as f:
+        web_css = f.read()
     check("URL state: copy URL button and URL sync functions",
           'id="btnCopyUrl"' in web_index
           and "function readUrlParams" in web_app and "function currentUrlParams" in web_app
@@ -469,6 +495,12 @@ def main() -> int:
           "function compareThreeHtml" in web_app and "function openBfuCompare" in web_app
           and "function bfuBoxHtml" in web_app and "data-bfu3" in web_app
           and "bfuCompare" in web_app and "quickHint" in web_index)
+    check("black-gold tooltip theme + game colour rendering",
+          "function richTextHtml" in web_app and "function sectionTitleHtml" in web_app
+          and "&lt;" in web_app and "nameColorClass" in web_app
+          and ".gc-ltcyan" in web_css and ".name-unique" in web_css and ".name-nx" in web_css
+          and ".name-mint" in web_css and ".detail-box" in web_css and "#edcd99" in web_css
+          and "#c4643c" in web_css and "#4ff2a8" in web_css and "color-scheme: dark" in web_css)
 
     print("\n%s" % ("ALL OK" if not failures else "FAILED: " + ", ".join(failures)))
     return 0 if not failures else 1

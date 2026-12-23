@@ -23,6 +23,116 @@
     return (v === 9999 || v === 0) ? '-' : String(v);
   }
 
+  // ---------------- game text colours (RSCopy 2.4 palette) ----------------
+  // LLT templates may embed <c:NAME>...</c> style tags (closed by <n>).
+  // Named tags are mapped to CSS classes .gc-<name> in style.css.
+  var GAME_TAG_RE = /<c:([^>]+)>|<n>/g;
+  var NUM_RE = /[+-]?\d[\d,]*(?:\.\d+)?(?:[~～]\d[\d,]*(?:\.\d+)?)?[%％]?/g;
+
+  function gameColorSpan(text, colorName) {
+    var rgb = /^\s*\d+\s*,\s*\d+\s*,\s*\d+\s*$/.test(colorName);
+    if (rgb) {
+      return '<span style="color:rgb(' + colorName.replace(/\s+/g, '') + ')">' + esc(text) + '</span>';
+    }
+    var key = String(colorName || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+    return key ? '<span class="gc-' + key + '">' + esc(text) + '</span>' : esc(text);
+  }
+
+  function yellowNumbers(text) {
+    var out = '', pos = 0, m;
+    NUM_RE.lastIndex = 0;
+    while ((m = NUM_RE.exec(text))) {
+      if (m.index > pos) out += esc(text.slice(pos, m.index));
+      out += '<span class="tc-yellow">' + esc(m[0]) + '</span>';
+      pos = NUM_RE.lastIndex;
+      if (!m[0].length) NUM_RE.lastIndex++;
+    }
+    if (pos < text.length) out += esc(text.slice(pos));
+    return out;
+  }
+
+  function yellowSpan(text) {
+    return text ? '<span class="tc-yellow">' + esc(text) + '</span>' : '';
+  }
+
+  function basicValueHtml(val) {
+    // Values outside parentheses are yellow; inside "(攻撃速度 1.30 秒)" only numbers are yellow.
+    var out = '', pos = 0, m, re = /\(([^)]*)\)/g;
+    while ((m = re.exec(val))) {
+      if (m.index > pos) out += yellowSpan(val.slice(pos, m.index));
+      out += esc('(') + yellowNumbers(m[1]) + esc(')');
+      pos = re.lastIndex;
+    }
+    if (pos < val.length) out += yellowSpan(val.slice(pos));
+    return out;
+  }
+
+  function basicInfoLineHtml(text) {
+    var idx = text.indexOf(':');
+    if (idx >= 0) {
+      return esc(text.slice(0, idx + 1)) + basicValueHtml(text.slice(idx + 1));
+    }
+    return yellowNumbers(text);
+  }
+
+  function tagTextToHtml(raw) {
+    var out = '', pos = 0, color = null, m;
+    GAME_TAG_RE.lastIndex = 0;
+    while ((m = GAME_TAG_RE.exec(raw))) {
+      var chunk = raw.slice(pos, m.index);
+      if (chunk) {
+        if (!color || color.toUpperCase() === 'WHITE') out += yellowNumbers(chunk);
+        else out += gameColorSpan(chunk, color);
+      }
+      color = (m[0] === '<n>') ? null : m[1];
+      pos = GAME_TAG_RE.lastIndex;
+    }
+    var tail = raw.slice(pos);
+    if (tail) {
+      if (!color || color.toUpperCase() === 'WHITE') out += yellowNumbers(tail);
+      else out += gameColorSpan(tail, color);
+    }
+    return out;
+  }
+
+  function richTextHtml(rawOrText, sectionTitle, hasTags) {
+    var text = String(rawOrText == null ? '' : rawOrText);
+    var html;
+    if (hasTags || /<c:[^>]+>|<n>/.test(text)) {
+      html = tagTextToHtml(text);
+    } else if (sectionTitle === '基本情報') {
+      html = basicInfoLineHtml(text);
+    } else if (sectionTitle === '要求能力値' || sectionTitle === '着用・使用可能な職業') {
+      var m = /^([^:]+:)([\s\S]*)$/.exec(text);
+      html = m ? (esc(m[1]) + yellowSpan(m[2])) : yellowNumbers(text);
+    } else {
+      html = yellowNumbers(text);
+    }
+    return html.replace(/\n/g, '<br>');
+  }
+
+  function nameTagHtml(raw) {
+    var out = '', pos = 0, color = null, m;
+    GAME_TAG_RE.lastIndex = 0;
+    while ((m = GAME_TAG_RE.exec(raw))) {
+      var chunk = raw.slice(pos, m.index);
+      if (chunk) out += color ? gameColorSpan(chunk, color) : esc(chunk);
+      color = (m[0] === '<n>') ? null : m[1];
+      pos = GAME_TAG_RE.lastIndex;
+    }
+    var tail = raw.slice(pos);
+    if (tail) out += color ? gameColorSpan(tail, color) : esc(tail);
+    return out;
+  }
+
+  function nameColorClass(it) {
+    return 'name-' + (it.nameColor || 'normal');
+  }
+
+  function nameHtml(it) {
+    return it.coloredName ? nameTagHtml(it.coloredName) : esc(it.name);
+  }
+
   // ---------------- gender ----------------
   // 性別は「男性専用」「女性専用」と明示されている場合だけ表示する。
   // 共用 (0x30) / 指定なし (0) は制限なしなのでバッジも行も出さない
@@ -55,8 +165,12 @@
     return it.relic ? '<span class="relicbadge" title="BFU 遺物（要求Lv800）">遺物</span>' : '';
   }
 
+  function nonstandardBadge(it) {
+    return it.nonstandard ? '<span class="mintbadge" title="非規格装備（要求Lv1250/1500 のレベル帯とは別枠）">非規格</span>' : '';
+  }
+
   function badgesHtml(it) {
-    return relicBadge(it) + nxBadge(it);
+    return relicBadge(it) + nonstandardBadge(it) + nxBadge(it);
   }
 
   // ---------------- item icons (sprite sheet from iconItem.smi) ----------------
@@ -276,7 +390,11 @@
         nxBase: (raw.nxBase == null ? null : raw.nxBase), nxIds: raw.nxIds || [],
         isNx: raw.nxBase != null || String(raw.name || '').indexOf('[Nx]') !== -1,
         relic: !!raw.relic,
+        nonstandard: !!raw.nonstandard,
         bfuVariants: (raw.bfuVariants && raw.bfuVariants.length ? raw.bfuVariants : null),
+        nameColor: raw.nameColor || 'normal',
+        coloredName: raw.coloredName || null,
+        colored: raw.colored || null,
         q: raw.q || [],
         _type: tn,
         _search: textParts.join(' ').toLowerCase(),
@@ -589,14 +707,14 @@
     var actions = [];
     if (it.nxBase != null && state.byId[it.nxBase]) {
       var b = state.byId[it.nxBase];
-      parts.push('<div class="nx-line"><span class="nx-label">ベース:</span> <a href="#" class="item-link" data-item="' + b.id + '" data-nx="' + it.id + '">' + esc(b.name) + '</a> <span class="muted">ID ' + b.id + '</span></div>');
+      parts.push('<div class="nx-line"><span class="nx-label">ベース:</span> <a href="#" class="item-link ' + nameColorClass(b) + '" data-item="' + b.id + '" data-nx="' + it.id + '">' + nameHtml(b) + '</a> <span class="muted">ID ' + b.id + '</span></div>');
       actions.push('<button type="button" class="btn-compare" data-cmp-base="' + b.id + '" data-cmp-nx="' + it.id + '">ベースと並べて比較</button>');
     }
     var nxIds = it.nxIds || [];
     if (nxIds.length) {
       var links = nxIds.map(function (id) {
         var n = state.byId[id];
-        return n ? '<a href="#" class="item-link" data-item="' + n.id + '">' + esc(n.name) + '</a> <span class="muted">ID ' + n.id + '</span>' : '';
+        return n ? '<a href="#" class="item-link ' + nameColorClass(n) + '" data-item="' + n.id + '">' + nameHtml(n) + '</a> <span class="muted">ID ' + n.id + '</span>' : '';
       }).filter(Boolean);
       if (links.length) parts.push('<div class="nx-line"><span class="nx-label">Nx版:</span> ' + links.join(' ／ ') + '</div>');
       var firstNx = state.byId[nxIds[0]];
@@ -617,9 +735,9 @@
       var n = state.byId[id];
       if (!n) return;
       if (n.id === it.id) {
-        links.push('<span class="bfu-current">' + esc(n.name) + '</span> <span class="muted">（' + labels[idx] + '・表示中）</span>');
+        links.push('<span class="bfu-current ' + nameColorClass(n) + '">' + nameHtml(n) + '</span> <span class="muted">（' + labels[idx] + '・表示中）</span>');
       } else {
-        links.push('<a href="#" class="item-link" data-item="' + n.id + '">' + esc(n.name) + '</a> <span class="muted">（' + labels[idx] + '）</span>');
+        links.push('<a href="#" class="item-link ' + nameColorClass(n) + '" data-item="' + n.id + '">' + nameHtml(n) + '</a> <span class="muted">（' + labels[idx] + '）</span>');
       }
     });
     if (!links.length) return '';
@@ -652,21 +770,34 @@
     return parts.join('<span class="meta-sep">・</span>');
   }
 
-  function sectionHtml(sec) {
+  function sectionTitleHtml(title) {
+    // RSCopy 2.4 generates tooltip section headings as "<c:LTCYAN><%s><n>".
+    return '&lt;' + esc(title) + '&gt;';
+  }
+
+  function sectionLineHtml(it, secIndex, lineIndex, title, line) {
+    var colored = it && it.colored;
+    var raw = colored ? colored[secIndex + ':' + lineIndex] : null;
+    return richTextHtml(raw != null ? raw : line, title, raw != null);
+  }
+
+  function sectionHtml(sec, it, si) {
     var title = sec[0], lines = sec[1] || [];
     var cls = (title === '特殊効果' || title === 'ユニークオプション') ? ' effect' : '';
-    var lis = lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('');
-    return '<div class="detail-sec' + cls + '"><div class="sec-title">' + esc(title) + '</div><ul>' + lis + '</ul></div>';
+    var lis = lines.map(function (l, li) {
+      return '<li>' + sectionLineHtml(it, si, li, title, l) + '</li>';
+    }).join('');
+    return '<div class="detail-sec' + cls + '"><div class="sec-title">' + sectionTitleHtml(title) + '</div><ul>' + lis + '</ul></div>';
   }
 
   function detailHtml(it, opts) {
     var head = '<div class="detail-head">' + iconHtml(it.icon, 2) +
       '<div class="detail-title">' +
-      '<div class="d-name">' + esc(it.name) + badgesHtml(it) + '</div>' +
+      '<div class="d-name ' + nameColorClass(it) + '">' + nameHtml(it) + badgesHtml(it) + '</div>' +
       '<div class="d-badges">' + genderBadge(it.gender) + '<span class="type-tag">' + esc(it._type) + '</span></div>' +
       '<div class="d-meta">' + metaLineHtml(it) + '</div>' +
       '</div></div>';
-    var secs = (it.sections || []).map(sectionHtml).join('');
+    var secs = (it.sections || []).map(function (s, i) { return sectionHtml(s, it, i); }).join('');
     return head + familyBoxHtml(it, true) + '<div class="detail-grid">' + secs + '</div>';
   }
 
@@ -713,10 +844,10 @@
       $('emptyMessage').hidden = total !== 0;
     } else {
       $('cardView').innerHTML = pageData.map(function (it) {
-        var textOnly = (it.sections || []).map(sectionHtml).join('');
+        var textOnly = (it.sections || []).map(function (s, i) { return sectionHtml(s, it, i); }).join('');
         return '<div class="item-card">' +
           '<div class="c-head">' + iconHtml(it.icon, 2) +
-          '<div class="c-headtext"><div class="c-title">' + esc(it.name) + badgesHtml(it) + '</div>' +
+          '<div class="c-headtext"><div class="c-title ' + nameColorClass(it) + '">' + nameHtml(it) + badgesHtml(it) + '</div>' +
           '<div class="c-badges">' + genderBadge(it.gender) + '<span class="c-type">' + esc(it._type) + '</span></div></div></div>' +
           '<div class="c-sub">' + metaLineHtml(it) + '</div>' +
           familyBoxHtml(it, false) +
@@ -775,27 +906,27 @@
     var html = '<div class="cmp-col ' + (isNx ? 'cmp-nx' : 'cmp-base') + '">' +
       '<div class="cmp-col-top"><span class="cmp-tag ' + (isNx ? 'cmp-tag-nx' : 'cmp-tag-base') + '">' + (isNx ? 'Nx版' : 'ベース') + '</span></div>' +
       '<div class="detail-head">' + iconHtml(it.icon, 2) +
-      '<div class="detail-title"><div class="d-name">' + esc(it.name) + '</div>' +
+      '<div class="detail-title"><div class="d-name ' + nameColorClass(it) + '">' + nameHtml(it) + '</div>' +
       '<div class="d-badges">' + gbadge + '<span class="type-tag">' + esc(it._type) + '</span></div>' +
       '<div class="d-meta">' + metaLineHtml(it, other, side) + '</div></div>' +
       '</div>';
 
-    var secMap = {};
-    (it.sections || []).forEach(function (s) { secMap[s[0]] = s[1] || []; });
+    var secMap = {}, secIdx = {};
+    (it.sections || []).forEach(function (s, si) { secMap[s[0]] = s[1] || []; secIdx[s[0]] = si; });
     html += '<div class="cmp-sections">';
     titles.forEach(function (t) {
       var lines = secMap[t];
       if (lines == null) {
-        html += '<div class="detail-sec cmp-missing"><div class="sec-title">' + esc(t) + '</div><div class="cmp-missing-text">（なし）</div></div>';
+        html += '<div class="detail-sec cmp-missing"><div class="sec-title">' + sectionTitleHtml(t) + '</div><div class="cmp-missing-text">（なし）</div></div>';
         return;
       }
       var flags = (flagsByTitle[t] || {})[side] || [];
       var cls = (t === '特殊効果' || t === 'ユニークオプション') ? ' effect' : '';
       var lis = lines.map(function (l, i) {
         var hl = flags[i] ? (isNx ? ' class="cmp-add-li"' : ' class="cmp-del-li"') : '';
-        return '<li' + hl + '>' + esc(l) + '</li>';
+        return '<li' + hl + '>' + sectionLineHtml(it, secIdx[t], i, t, l) + '</li>';
       }).join('');
-      html += '<div class="detail-sec' + cls + '"><div class="sec-title">' + esc(t) + '</div><ul>' + lis + '</ul></div>';
+      html += '<div class="detail-sec' + cls + '"><div class="sec-title">' + sectionTitleHtml(t) + '</div><ul>' + lis + '</ul></div>';
     });
     html += '</div></div>';
     return html;
@@ -828,7 +959,7 @@
     if (variants.length > 1) {
       selector = '<div class="cmp-variants"><span class="cmp-variants-label">比較するNx版:</span>' + variants.map(function (id) {
         var n = state.byId[id];
-        return '<button type="button" class="cmp-variant' + (id === nx.id ? ' active' : '') + '" data-cmp-base="' + base.id + '" data-cmp-nx="' + n.id + '">' + esc(n.name) + ' <span class="muted">ID ' + n.id + '</span></button>';
+        return '<button type="button" class="cmp-variant' + (id === nx.id ? ' active' : '') + '" data-cmp-base="' + base.id + '" data-cmp-nx="' + n.id + '"><span class="' + nameColorClass(n) + '">' + nameHtml(n) + '</span> <span class="muted">ID ' + n.id + '</span></button>';
       }).join('') + '</div>';
     }
     // (legend is rendered in the summary bar below)
@@ -839,7 +970,7 @@
     var sumHtml = '<div class="cmp-summary"><span class="cmp-sum-main"><span class="cmp-sum-title">差分</span>' + sumText + '</span>' + legend + '</div>';
 
     return '<div class="cmp-wrap">' +
-      '<div class="cmp-top"><div class="cmp-title">' + esc(base.name) + ' <span class="cmp-vs">vs</span> ' + esc(nx.name) + '</div>' + selector + '</div>' +
+      '<div class="cmp-top"><div class="cmp-title"><span class="' + nameColorClass(base) + '">' + nameHtml(base) + '</span> <span class="cmp-vs">vs</span> <span class="' + nameColorClass(nx) + '">' + nameHtml(nx) + '</span></div>' + selector + '</div>' +
       sumHtml +
       '<div class="cmp-grid">' +
       compareColumnHtml(base, nx, 'base', flagsByTitle, titles) +
@@ -859,25 +990,25 @@
     var html = '<div class="cmp-col ' + col.col + '">' +
       '<div class="cmp-col-top"><span class="cmp-tag ' + col.tag + '">' + col.label + '</span></div>' +
       '<div class="detail-head">' + iconHtml(it.icon, 2) +
-      '<div class="detail-title"><div class="d-name">' + esc(it.name) + badgesHtml(it) + '</div>' +
+      '<div class="detail-title"><div class="d-name ' + nameColorClass(it) + '">' + nameHtml(it) + badgesHtml(it) + '</div>' +
       '<div class="d-badges">' + genderBadge(it.gender) + '<span class="type-tag">' + esc(it._type) + '</span></div>' +
       '<div class="d-meta">' + metaLineHtml(it) + '</div></div>' +
       '</div>';
-    var secMap = {};
-    (it.sections || []).forEach(function (s) { secMap[s[0]] = s[1] || []; });
+    var secMap = {}, secIdx = {};
+    (it.sections || []).forEach(function (s, si) { secMap[s[0]] = s[1] || []; secIdx[s[0]] = si; });
     html += '<div class="cmp-sections">';
     titles.forEach(function (t) {
       var lines = secMap[t];
       if (lines == null) {
-        html += '<div class="detail-sec cmp-missing"><div class="sec-title">' + esc(t) + '</div><div class="cmp-missing-text">（なし）</div></div>';
+        html += '<div class="detail-sec cmp-missing"><div class="sec-title">' + sectionTitleHtml(t) + '</div><div class="cmp-missing-text">（なし）</div></div>';
         return;
       }
       var flags = (flagsByTitle[t] || {})[side] || [];
       var cls = (t === '特殊効果' || t === 'ユニークオプション') ? ' effect' : '';
       var lis = lines.map(function (l, i) {
-        return '<li' + (flags[i] ? ' class="' + col.hl + '"' : '') + '>' + esc(l) + '</li>';
+        return '<li' + (flags[i] ? ' class="' + col.hl + '"' : '') + '>' + sectionLineHtml(it, secIdx[t], i, t, l) + '</li>';
       }).join('');
-      html += '<div class="detail-sec' + cls + '"><div class="sec-title">' + esc(t) + '</div><ul>' + lis + '</ul></div>';
+      html += '<div class="detail-sec' + cls + '"><div class="sec-title">' + sectionTitleHtml(t) + '</div><ul>' + lis + '</ul></div>';
     });
     html += '</div></div>';
     return html;
@@ -931,7 +1062,7 @@
       legend + '</div>';
 
     return '<div class="cmp-wrap cmp-wrap-3">' +
-      '<div class="cmp-top"><div class="cmp-title">' + esc(normal.name) + ' <span class="cmp-vs">BFU 3種比較</span></div></div>' +
+      '<div class="cmp-top"><div class="cmp-title"><span class="' + nameColorClass(normal) + '">' + nameHtml(normal) + '</span> <span class="cmp-vs">BFU 3種比較</span></div></div>' +
       sumHtml +
       '<div class="cmp-grid cmp-grid-3">' +
       compareColumn3Html(normal, 'normal', flagsByTitle, titles) +

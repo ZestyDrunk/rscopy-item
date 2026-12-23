@@ -80,11 +80,14 @@ class Localizer:
         return None
 
     # -- item texts ------------------------------------------------------
-    def item_name(self, item_id: int) -> str:
+    def item_name_raw(self, item_id: int) -> str:
         for src, val in (("catalog", self._ja_cat(67, item_id)), ("llt", self._llt(67, item_id)), ("data", self._rs(67, item_id))):
             if val:
-                return textfmt.strip_color_tags(val).strip()
+                return val.strip()
         return "ITEM_%d" % item_id
+
+    def item_name(self, item_id: int) -> str:
+        return textfmt.strip_color_tags(self.item_name_raw(item_id)).strip()
 
     def item_desc(self, item_id: int) -> str:
         for val in (self._ja_cat(68, item_id), self._llt(68, item_id), self._rs(68, item_id)):

@@ -302,10 +302,11 @@ def _format_gen_carpet(raw: bytes, tmpl: str, selectors: List[int], loc: Localiz
     return s or None
 
 
-def _build_item_sections(rec: itemdb.ItemRecord, loc: Localizer) -> List[List[object]]:
+def _build_item_sections(rec: itemdb.ItemRecord, loc: Localizer) -> Tuple[List[List[object]], Dict[str, str]]:
     raw = rec.raw
     kind = _u16(raw, 76)
     sections: List[List[object]] = []
+    colored: Dict[str, str] = {}
     gen_slots = read_generate_slots(raw)
     pairs = read_pairs(raw)
 
@@ -360,6 +361,7 @@ def _build_item_sections(rec: itemdb.ItemRecord, loc: Localizer) -> List[List[ob
 
     # ---- 特殊効果 (GenerateData other than 防御力) ----
     eff_lines: List[str] = []
+    eff_raw: Dict[int, str] = {}
     for effect, selectors in gen_slots:
         if effect == 0:
             continue
@@ -376,16 +378,23 @@ def _build_item_sections(rec: itemdb.ItemRecord, loc: Localizer) -> List[List[ob
         if formatted is None:
             # RSCopy 2.4 の GenerateData パーサが中断（添字 4 以上・選択子 2 以上・数字なし）→ 行を出さない
             continue
-        s = textfmt.strip_color_tags(formatted).strip()
+        raw_line = formatted.strip()
+        s = textfmt.strip_color_tags(raw_line).strip()
         if s:
+            if raw_line != s:
+                eff_raw[len(eff_lines)] = raw_line
             eff_lines.append(s)
     if eff_lines:
+        si = len(sections)
         sections.append(["特殊効果", eff_lines])
+        for li, raw_line in eff_raw.items():
+            colored["%d:%d" % (si, li)] = raw_line
 
     # ---- ユニークオプション (12 slots at +794) ----
     # 2.4 の効果コードはクライアント側でテンプレート ID へ読み替えられる
     # （FUN_140285c70 / DAT_14061b730）。生コードに pack 22 を引くと別効果になる。
     uni_lines: List[str] = []
+    uni_raw: Dict[int, str] = {}
     for effect, values in read_unique_slots(raw):
         if effect in SKIPPED_UNIQUE_CODES:
             continue
@@ -396,14 +405,20 @@ def _build_item_sections(rec: itemdb.ItemRecord, loc: Localizer) -> List[List[ob
             if formatted is None:
                 # RSCopy 2.4 のパーサがプレースホルダを解釈できずコメント生成を中断 → 行を出さない
                 continue
-            line = textfmt.strip_color_tags(formatted).strip()
+            raw_line = formatted.strip()
+            line = textfmt.strip_color_tags(raw_line).strip()
             if not line:
                 continue
+            if raw_line != line:
+                uni_raw[len(uni_lines)] = raw_line
         else:
             line = "効果コード %d" % effect
         uni_lines.append(line)
     if uni_lines:
+        si = len(sections)
         sections.append(["ユニークオプション", uni_lines])
+        for li, raw_line in uni_raw.items():
+            colored["%d:%d" % (si, li)] = raw_line
 
     # ---- 要求能力値 (要求レベルはゲーム内ツールチップと同じくここに通常項目として出す) ----
     req_lines: List[str] = []
@@ -431,7 +446,7 @@ def _build_item_sections(rec: itemdb.ItemRecord, loc: Localizer) -> List[List[ob
             sec_lines.append("性別: %s" % GENDER_LABELS[gcode])
         sections.append(["着用・使用可能な職業", sec_lines])
 
-    return sections
+    return sections, colored
 
 
 # ---- Prefix (option) effect text: RSCopy 2.4 cITEM_PREFIX_MANAGER ----
@@ -646,7 +661,8 @@ def extract(
     type_used: Dict[int, int] = {}
     for n, rec in enumerate(real):
         serial = rec.serial
-        name = loc.item_name(serial)
+        raw_name = loc.item_name_raw(serial)
+        name = textfmt.strip_color_tags(raw_name).strip()
         tags = _ITEM_TAG_RE.findall(name)
         if any(t in EXCLUDED_ITEM_TAGS for t in tags):
             continue
@@ -672,9 +688,21 @@ def extract(
             q.append("hikikaku")
         elif req in QUICK_LEVEL_BANDS and not relic:
             q.append("lv%d" % req)
+        # RSCopy 2.4 item-name colour class (cItem::getName / palette):
+        #   Nx = REDBROWN, 非規格 = MINT, unique (+0x210 bit 0x4) = GOLDYELLOW, others = WHITE.
+        if is_nx:
+            name_color = "nx"
+        elif hikikaku:
+            name_color = "mint"
+        elif _u16(rec.raw, 528) & 0x0004:
+            name_color = "unique"
+        else:
+            name_color = "normal"
+        sections, colored = _build_item_sections(rec, loc)
         item: Dict[str, object] = {
             "id": serial,
             "name": name,
+            "nameColor": name_color,
             "type": kind,
             "req": req,
             "drop": _u16(rec.raw, 148),
@@ -683,9 +711,15 @@ def extract(
             "jobMask": mask,
             "gender": gender_code(rec.raw, kind),
             "shape": _u16(rec.raw, 138),
-            "sections": _build_item_sections(rec, loc),
+            "sections": sections,
             "q": q,
         }
+        if colored:
+            item["colored"] = colored
+        if "<c:" in raw_name:
+            item["coloredName"] = raw_name
+        if hikikaku:
+            item["nonstandard"] = True
         if relic:
             item["relic"] = True
         items.append(item)
