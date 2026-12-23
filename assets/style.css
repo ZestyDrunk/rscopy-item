@@ -279,6 +279,21 @@ a:hover { color: #f6dea0; }
 .stats-filter { display: inline-block; margin-left: 10px; padding: 1px 9px; border-radius: 999px; background: #1a150e; color: var(--gold-bright); border: 1px solid var(--gold-line); font-size: 12px; font-weight: 600; }
 .quick-hint { display: inline-block; margin-left: 8px; padding: 1px 9px; border-radius: 999px; background: #19150f; color: #cfc4ad; border: 1px solid var(--gold-dim); font-size: 12px; font-weight: 600; }
 .quick-hint[hidden] { display: none; }
+.quick-hint .hint-link {
+  display: inline-block;
+  margin: 0 1px;
+  padding: 0 6px;
+  border: 1px solid var(--gold-line);
+  border-radius: 999px;
+  background: #121117;
+  color: var(--gold-bright);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.quick-hint .hint-link:hover { background: #211d16; color: #fff3cf; border-color: var(--gold-bright); }
+.quick-hint .hint-link.active { background: linear-gradient(180deg, #dfbc75, #b08840); color: #1b1408; border-color: #ecd08e; }
 
 /* ---------- item table ---------- */
 .table-card {

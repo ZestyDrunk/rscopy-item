@@ -739,6 +739,17 @@
       if (b) setQuickFilter(b.getAttribute('data-quick'));
     });
 
+    // Clickable req-level links in the quick hint (非規格 + 要求Lv 1250/1500/1750)
+    $('quickHint').addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('button[data-req]') : null;
+      if (!b) return;
+      var lv = b.getAttribute('data-req');
+      var already = $('qReq').value.trim() === lv && !$('qReqMin').checked;
+      $('qReq').value = already ? '' : lv;
+      $('qReqMin').checked = false;
+      runFilter();
+    });
+
     Array.prototype.forEach.call(document.querySelectorAll('#listView th.sortable'), function (th) {
       th.addEventListener('click', function () { doSort(th.getAttribute('data-sort')); });
     });
@@ -1024,16 +1035,36 @@
     return head + familyBoxHtml(it, true) + '<div class="detail-grid">' + secs + '</div>' + limitBadgesBar(it);
   }
 
+  // Hint text with clickable requirement-level links (e.g. 非規格: 1250 / 1500 / 1750).
+  function quickHintHtml(hint, links) {
+    var html = esc(hint);
+    var cur = $('qReq').value.trim();
+    var exact = !$('qReqMin').checked;
+    (links || []).forEach(function (n) {
+      var active = exact && cur === String(n);
+      var btn = '<button type="button" class="hint-link' + (active ? ' active' : '') + '" data-req="' + n + '"' +
+        ' title="非規格かつ要求Lv ' + n + ' で絞り込む' + (active ? '（クリックで解除）' : '') + '">' + n + '</button>';
+      var re = new RegExp('(^|[^0-9])' + n + '(?=$|[^0-9])');
+      html = html.replace(re, function (m, pre) { return pre + btn; });
+    });
+    return html;
+  }
+
   function updateQuickHint() {
     var el = $('quickHint');
     if (!el) return;
-    var hint = '';
+    var hint = '', links = null;
     if (state.quick) {
       var qf = (META.quickFilters || []).filter(function (f) { return f.id === state.quick; })[0];
-      if (qf && qf.hint) hint = qf.hint;
+      if (qf && qf.hint) { hint = qf.hint; links = qf.reqLinks || null; }
     }
-    el.textContent = hint;
-    el.hidden = !hint;
+    if (hint) {
+      el.innerHTML = links ? quickHintHtml(hint, links) : esc(hint);
+      el.hidden = false;
+    } else {
+      el.innerHTML = '';
+      el.hidden = true;
+    }
   }
 
   function render() {

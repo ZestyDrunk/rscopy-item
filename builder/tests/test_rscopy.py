@@ -539,7 +539,8 @@ def main() -> int:
     hk_def = next((f for f in qf if f["id"] == "hikikaku"), {})
     check("非規格 quick filter label/hint",
           hk_def.get("label") == "非規格" and "1250" in hk_def.get("hint", "") and "1500" in hk_def.get("hint", "")
-          and "1750" in hk_def.get("hint", ""), hk_def)
+          and "1750" in hk_def.get("hint", "") and hk_def.get("reqLinks") == [1250, 1500, 1750]
+          and "数字をクリック" in hk_def.get("hint", ""), hk_def)
     lv775_def = next((f for f in qf if f["id"] == "lv775"), {})
     check("775 quick filter title/hint (req775 band, 775UMU hint)",
           lv775_def.get("label") == "775" and "775UMU以外も含む" in lv775_def.get("title", "")
@@ -671,6 +672,11 @@ def main() -> int:
           any("<!--" in _lines[j] for j in range(max(0, _ci - 2), _ci + 1))
           and any("-->" in _lines[j] for j in range(_ni + 1, min(len(_lines), _ni + 4)))
           and "if ($('btnCopyUrl'))" in web_app and "if ($('btnCopyNames'))" in web_app)
+    check("非規格 hint clickable req links (1250/1500/1750 -> 非規格 + req filter)",
+          "function quickHintHtml" in web_app and "reqLinks" in web_app and "hint-link" in web_app
+          and "data-req" in web_app and "$('quickHint').addEventListener('click'" in web_app
+          and "非規格かつ要求Lv" in web_app and "already ? '' : lv" in web_app
+          and ".quick-hint .hint-link" in web_css and ".quick-hint .hint-link.active" in web_css)
     check("tab switcher moved into header center (docked tab look, not sticky)",
           web_index.count('class="main-tabs"') == 1
           and 'class="main-tabs"' in web_index.split('<header class="site-header">')[1].split('</header>')[0]
