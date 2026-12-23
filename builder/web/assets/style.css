@@ -248,6 +248,18 @@ a:hover { color: #f6dea0; }
 .seg button.btn-accent:hover { background: linear-gradient(180deg, #e5c680, #b68f47); }
 
 .field-quick { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.quick-section {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding: 8px 11px 9px;
+  border: 1px solid #3d3426;
+  border-radius: 8px;
+  background: rgba(8, 8, 10, 0.5);
+}
+.quick-main { display: flex; flex-direction: column; gap: 4px; flex: 1 1 320px; min-width: 0; }
 .quick-row {
   display: flex;
   align-items: center;
